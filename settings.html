@@ -1,0 +1,55 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Lucy settings</title>
+<link rel="stylesheet" href="fluent.css">
+</head>
+<body>
+  <main>
+    <header>
+      <img src="icon.png" alt="">
+      <div>
+        <h1>Lucy</h1>
+        <p id="version"></p>
+      </div>
+    </header>
+
+    <h2>Claude</h2>
+    <div class="card"><span class="glyph">&#xE99A;</span>
+      <div class="what"><b>Model</b><span>Which Claude model thinks for Lucy. Sonnet is quick and capable.</span></div>
+      <select id="model"></select></div>
+    <div class="card"><span class="glyph">&#xE9D9;</span>
+      <div class="what"><b>Effort</b><span>How hard Claude thinks before acting. Higher is slower and uses more of your plan.</span></div>
+      <select id="effort"></select></div>
+
+    <h2>General</h2>
+    <div class="card" id="autostart-card"><span class="glyph">&#xE7E8;</span>
+      <div class="what"><b>Start with Windows</b><span>Lucy starts asleep when you sign in.</span></div>
+      <label class="switch"><span id="autostart-label"></span><input type="checkbox" id="autostart"></label></div>
+    <div class="card"><span class="glyph">&#xE765;</span>
+      <div class="what"><b>Wake-up shortcut</b><span>Wakes Lucy and starts listening, from any app.</span></div>
+      <span class="state" id="hotkey"></span></div>
+    <div class="card" id="setup-card"><span class="glyph">&#xE90F;</span>
+      <div class="what"><b>Setup</b><span id="setup-text">Claude Code, sign-in, Cua Driver and the speech engine.</span></div>
+      <span class="state" id="setup-state"></span><button id="setup">Open setup</button></div>
+
+    <h2>Updates</h2>
+    <div class="card" id="update-card"><span class="glyph">&#xE895;</span>
+      <div class="what"><b id="update-title">Check for updates</b><span id="update-text">Looks for a newer Lucy on GitHub.</span></div>
+      <button id="download" class="accent" hidden>Download</button><button id="check">Check now</button></div>
+
+    <h2>About</h2>
+    <div class="card"><span class="glyph">&#xE946;</span>
+      <div class="what"><b id="copyright"></b>
+        <span>Thinks with <a data-url="https://code.claude.com">Claude Code</a> using your own Claude account, acts with <a data-url="https://cua.ai">Cua Driver</a>,
+        hears with <a data-url="https://github.com/SYSTRAN/faster-whisper">faster-whisper</a> on this PC. Lucy's character is built on bloub (MIT).
+        Not affiliated with Anthropic.</span></div>
+      <button id="repo">GitHub</button></div>
+  </main>
+  <footer>
+    <button id="close" class="accent">Close</button>
+  </footer>
+  <script src="settings.js"></script>
+</body>
+</html>

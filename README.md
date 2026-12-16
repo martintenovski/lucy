@@ -1,0 +1,51 @@
+# Lucy
+
+A small animated buddy who sits on top of your Windows desktop, listens to you, and clicks and types for you.
+She answers in text, never out loud.
+
+- **Hearing:** speech is turned into text on your own PC with [faster-whisper](https://github.com/SYSTRAN/faster-whisper). Your voice never leaves your computer.
+- **Thinking:** [Claude Code](https://code.claude.com), signed in with **your own** Claude Pro or Max plan.
+- **Doing:** [Cua Driver](https://cua.ai) moves an agent cursor (in Lucy's amber) and acts on your apps.
+
+## Install
+
+1. Download `Lucy-Setup-<version>.exe` from the latest release and run it.
+   Windows may warn that the app is from an unknown publisher (the installer isn't code-signed): choose **More info → Run anyway**.
+2. Lucy opens a **Set up Lucy** window. Click **Set up everything**. It installs, each from its maker's official installer:
+   - **Claude Code** (Anthropic)
+   - **Cua Driver** (Cua)
+   - **Speech engine**: its own Python plus faster-whisper and a speech model. Required. Takes about 3.8 GB with an NVIDIA graphics card, about 0.8 GB without one.
+3. When asked, sign in to Claude in the Claude window that opens. Sign-in happens on Claude's own page: Lucy never sees or stores your login.
+
+You need a Claude Pro or Max plan (the free plan doesn't include Claude Code).
+
+## Using her
+
+- **Click Lucy** to wake her up and start listening. Click again to let her sleep.
+- **Talk** and she does it while you keep talking. Say **"stop"** to cancel the current task, or **"stop listening"**.
+- **Keyboard button** in the pill: type a command instead.
+- **Drag** her anywhere. **Right-click** her (or the tray icon) for **Model**, **Effort**, **Settings…**, **Hide Lucy** and **Quit Lucy**.
+- **Settings** has the model and effort, **Start with Windows**, the setup status, **Check for updates** and the About section.
+- **Ctrl+Alt+M** (or Ctrl+Alt+J if that's taken) wakes her from anywhere.
+
+She asks before sending, deleting, buying or submitting anything you didn't clearly ask for, and never types passwords or payment details.
+
+## Where things live
+
+- App: `%LOCALAPPDATA%\Programs\lucy-widget`
+- Speech engine, its Python and settings for Cua: `%LOCALAPPDATA%\Lucy`
+- Speech model: `%USERPROFILE%\.cache\huggingface`
+- Settings (model, effort): `%APPDATA%\Lucy\settings.json`
+
+Uninstalling Lucy (Settings → Apps) removes the app only. Delete `%LOCALAPPDATA%\Lucy` to free the speech engine's space.
+Claude Code and Cua Driver stay installed, since other tools may use them.
+
+## Build
+
+```powershell
+npm install
+npm start          # run from source
+npm run dist       # build dist\Lucy-Setup-<version>.exe
+```
+
+The character comes from the Lucy Buddy project, built on the `@norbert_bodziony/bloub` package (MIT, see `character/BLOUB-LICENSE`).

@@ -1,0 +1,70 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Cua Widget</title>
+<style>
+  html, body { margin: 0; background: transparent; overflow: hidden; user-select: none; }
+  body { display: flex; flex-direction: column; align-items: center; font: 13px "Segoe UI Variable Text", "Segoe UI", system-ui, sans-serif; color: #f2f3f7; }
+
+  #stage { position: relative; width: 220px; height: 118px; flex: none; }
+  /* her own page, untouched; the pointer goes to #hit instead */
+  #lucy { position: absolute; left: 0; top: -24px; width: 220px; height: 170px; border: 0; background: transparent; pointer-events: none; color-scheme: normal; transform-origin: 50% 62%; }
+  #hit { position: absolute; left: 50%; top: 50%; width: 96px; height: 96px; margin: -48px 0 0 -48px; border-radius: 50%; cursor: pointer; }
+
+  /* dark liquid glass: see-through body, bright curved rim, a little colour bent in at the ends, no moving shine */
+  .glass {
+    background:
+      radial-gradient(120% 90% at 50% 0%, rgba(255,255,255,.15), transparent 60%),
+      linear-gradient(180deg, rgba(40,43,55,.78), rgba(14,15,22,.66) 55%, rgba(32,34,46,.8));
+    box-shadow: 0 9px 24px rgba(0,0,0,.4), 0 2px 5px rgba(0,0,0,.3),
+      inset 0 1px 1px rgba(255,255,255,.38), inset 0 -1.5px 2px rgba(255,255,255,.2),
+      inset 9px 0 12px -8px rgba(90,180,255,.8), inset -9px 0 12px -8px rgba(255,120,210,.65),
+      inset 0 0 14px rgba(255,255,255,.07);
+  }
+  .glass::after { content: ""; position: absolute; inset: 0; border-radius: inherit; padding: 1.2px; pointer-events: none;
+    background: linear-gradient(155deg, rgba(255,255,255,.7), rgba(255,255,255,.06) 32%, rgba(255,255,255,.06) 68%, rgba(255,255,255,.42));
+    mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0); mask-composite: exclude; }
+  @keyframes pour { from { width: 40px; opacity: 0; } }
+  #cmd:not([hidden]) { animation: pour .45s cubic-bezier(.3,1.5,.5,1); }
+  #cmd::placeholder { color: #9ba0b2; }
+  #pill { position: relative; margin-top: -26px; display: flex; align-items: center; gap: 4px; height: 36px; padding: 0 5px 0 15px; border-radius: 18px; flex: none; }
+  #text { max-width: 230px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; padding-right: 5px; }
+  #cmd { width: 210px; border: 0; outline: 0; background: transparent; font: inherit; color: inherit; }
+  button { flex: none; width: 27px; height: 27px; border: 0; border-radius: 50%; padding: 0; display: grid; place-items: center; cursor: pointer; transition: transform .15s, opacity .2s; }
+  button:hover:not(:disabled) { transform: scale(1.1); }
+  button:disabled { opacity: .22; cursor: default; }
+  #type { background: rgba(255,255,255,.1); color: #e9ebf3; box-shadow: inset 0 1px 1px rgba(255,255,255,.28), inset 0 -1px 2px rgba(255,255,255,.1); }
+  #stop { background: #f4f5f9; }
+  #stop::after { content: ""; width: 9px; height: 9px; border-radius: 2px; background: #14151c; }
+
+  #card { position: relative; width: 300px; margin-top: 9px; border-radius: 16px; padding: 11px 40px 11px 15px; line-height: 18px;
+          opacity: 0; transform: translateY(-10px) scale(.94); transform-origin: top; visibility: hidden;
+          transition: opacity .25s, transform .35s cubic-bezier(.3,1.5,.5,1), visibility 0s .3s; }
+  #card.open { opacity: 1; transform: none; visibility: visible; transition: opacity .25s, transform .35s cubic-bezier(.3,1.5,.5,1); }
+  #reply { max-height: 110px; overflow-y: auto; overflow-wrap: anywhere; }
+  #dismiss { position: absolute; top: 8px; right: 9px; width: 22px; height: 22px; background: rgba(255,255,255,.12); color: #e4e6ee; }
+</style>
+</head>
+<body>
+  <div id="stage">
+    <iframe id="lucy" src="character/index.html?embed&size=0.66&mood=asleep" scrolling="no" tabindex="-1"></iframe>
+    <div id="hit" title="Click: wake / sleep (mic on/off) · drag to move · right-click: menu"></div>
+  </div>
+  <div id="pill" class="glass">
+    <span id="text">Tap Lucy to wake her</span>
+    <input id="cmd" placeholder="Type a command" spellcheck="false" hidden>
+    <button id="type" title="Type a command" aria-label="Type">
+      <svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.3" stroke-linecap="round"><rect x="1" y="3.5" width="14" height="9" rx="2"/><path d="M4 6.5h.01M6.7 6.5h.01M9.4 6.5h.01M12 6.5h.01M5 9.7h6"/></svg>
+    </button>
+    <button id="stop" title="Stop the current task" aria-label="Stop" disabled></button>
+  </div>
+  <div id="card" class="glass">
+    <div id="reply"></div>
+    <button id="dismiss" title="Close message" aria-label="Close message">
+      <svg width="9" height="9" viewBox="0 0 9 9" stroke="currentColor" stroke-width="1.4" stroke-linecap="round"><path d="M1 1l7 7M8 1L1 8"/></svg>
+    </button>
+  </div>
+  <script src="renderer.js"></script>
+</body>
+</html>
