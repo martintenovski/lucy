@@ -93,7 +93,7 @@ widget.on((m) => {
   }
   if (m.type === "mic") {
     mic = m.state; flash = null;
-    if (m.state === "loading") { loadingSince = Date.now(); play("show", 1800); } // eyes wide, then a happy hop: she is ready to listen
+    if (m.state === "loading") { loadingSince = Date.now(); play("show", 1800); cmd.value = ""; typing(false); cmd.blur(); } // eyes wide, then a happy hop; voice replaces a half-typed message
     if (m.state === "off") play("act:smile", 1500);
   }
   if (m.type === "task") { busy = true; task = m.text; doing = "Working…"; flash = null; answered = false; hideCard(); play("voice" in m ? "heard" : "think"); }
