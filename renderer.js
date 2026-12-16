@@ -33,6 +33,10 @@ let target = 0, shown = 0;
   requestAnimationFrame(bounce);
 })();
 
+// While the speech engine loads (a few seconds), the pill moves through these.
+const STARTING = ["Preparing…", "Starting…", "Warming up…", "Almost ready…"];
+let loadingSince = 0;
+
 // One place decides her mood, the pill text and the buttons. She is always awake.
 function render() {
   const talking = mic === "on" && Date.now() - lastLoud < QUIET_AFTER;
@@ -41,7 +45,7 @@ function render() {
   if (Date.now() < holdUntil) { /* let a short reaction finish */ }
   else if (mic === "on" && !busy && !flash) listenAnim(talking);
   else if (anim.startsWith("listen:")) play("");
-  text.textContent = busy ? doing : mic === "loading" ? "Starting the mic…" : mic === "on" ? "Listening…" : "Start talking with Lucy →";
+  text.textContent = busy ? doing : mic === "loading" ? STARTING[Math.min(STARTING.length - 1, Math.floor((Date.now() - loadingSince) / 900))] : mic === "on" ? "Listening…" : "Start talking with Lucy →";
   stopButton.disabled = !busy;
   micButton.classList.toggle("on", mic !== "off");          // inverted colors while the mic is on
   micButton.classList.toggle("loading", mic === "loading");
@@ -75,6 +79,7 @@ widget.on((m) => {
   if (m.type === "look") { // from Settings: her color, the bar's style and light or dark
     document.body.classList.toggle("light", m.theme === "light");
     document.body.classList.toggle("solid", m.bar === "solid");
+    herColor = m.color;
     const src = `character/index.html?embed&size=0.66&mood=awake&color=${m.color.slice(1)}`;
     if (frame.getAttribute("src") !== src) { frame.src = src; anim = ""; }
     return;
@@ -88,7 +93,7 @@ widget.on((m) => {
   }
   if (m.type === "mic") {
     mic = m.state; flash = null;
-    if (m.state === "loading") play("show", 1800); // eyes wide, then a happy hop: she is ready to listen
+    if (m.state === "loading") { loadingSince = Date.now(); play("show", 1800); } // eyes wide, then a happy hop: she is ready to listen
     if (m.state === "off") play("act:smile", 1500);
   }
   if (m.type === "task") { busy = true; task = m.text; doing = "Working…"; flash = null; answered = false; hideCard(); play("voice" in m ? "heard" : "think"); }
@@ -114,7 +119,23 @@ setInterval(() => {
   }));
 }, 200);
 
-let drag = null, pets = 0;
+let drag = null, pets = 0, clicks = [], angryUntil = 0, herColor = "#f5a524";
+
+// A click makes her happy; four clicks within 2.5 s make her furious: red fur, angry face, steam. She calms down after.
+function petLucy() {
+  const now = Date.now();
+  if (now < angryUntil) return;
+  clicks = clicks.filter((t) => now - t < 2500).concat(now);
+  if (clicks.length >= 4) {
+    clicks = [];
+    angryUntil = now + 3800;
+    lucy()?.look({ color: herColor === "#e8483f" ? "#b3261e" : "#e8483f" });
+    play("angry", 3800);
+    return setTimeout(() => lucy()?.look({ color: herColor }), 3600);
+  }
+  pets = (pets + 1) % 2;
+  play(pets ? "rx:kiss" : "rx:giggle", pets ? 1300 : 1800);
+}
 addEventListener("mousemove", (e) => {
   if (!drag) return;
   const dx = e.screenX - drag.x, dy = e.screenY - drag.y;
@@ -125,8 +146,7 @@ addEventListener("mousemove", (e) => {
 });
 hit.addEventListener("mousedown", (e) => { if (e.button === 0) drag = { x: e.screenX, y: e.screenY, moved: false }; });
 addEventListener("mouseup", () => {
-  // a click on Lucy makes her happy (a heart and rosy cheeks, or a giggle); the mic is its own button
-  if (drag && !drag.moved && !busy && mic !== "on") { pets = (pets + 1) % 2; play(pets ? "rx:kiss" : "rx:giggle", pets ? 1300 : 1800); }
+  if (drag && !drag.moved && !busy && mic !== "on") petLucy(); // the mic is its own button
   drag = null;
 });
 addEventListener("contextmenu", (e) => { e.preventDefault(); widget.do("menu"); });
@@ -157,4 +177,4 @@ const IDLE = ["act:wink", "act:smirk", "act:take", "act:smile", "act:hum"];
     fidget();
   }, 9000 + Math.random() * 9000);
 })();
-setInterval(render, 500); // notices quiet and a late-loading Lucy
+setInterval(render, 300); // notices quiet, the next starting step and a late-loading Lucy
