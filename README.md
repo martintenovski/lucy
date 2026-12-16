@@ -21,7 +21,7 @@ You need a Claude Pro or Max plan (the free plan doesn't include Claude Code).
 
 ## Using her
 
-- **Mic button** in the bar turns listening on and off. While it's on, the button's colors flip.
+- **Mic button** in the bar turns listening on and off. While it's on, the button's colors flip. After 30 minutes without any speech or command, the mic turns itself off.
 - **Talk** and she does it while you keep talking. Say **"stop"** to cancel the current task, or **"stop listening"**.
 - **Start talking with Lucy →**: click the bar's text to type a command instead.
 - **Drag** her anywhere. **Right-click** her (or the tray icon) for **Model**, **Effort**, **Settings…**, **Hide Lucy** and **Quit Lucy**.

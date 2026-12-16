@@ -125,6 +125,7 @@ function choose(change) {
 
 // Claude Code queues messages that arrive while it is working, so we never make the speaker wait.
 function send(text) {
+  stillHere();
   if (!claude && !startClaude()) return;
   busy = true;
   ui("task", { text });
@@ -141,9 +142,15 @@ function stop() {
 
 // ---- listening ----
 
+// With nothing heard and no command for 30 minutes, the mic turns itself off.
+const MIC_IDLE_MS = Number(process.argv.find((a) => a.startsWith("--mic-idle-ms="))?.split("=")[1]) || 30 * 60 * 1000;
+let micIdle = 0;
+const stillHere = () => { clearTimeout(micIdle); if (ears) micIdle = setTimeout(stopMic, MIC_IDLE_MS); };
+
 function stopMic() {
   const child = ears;
   ears = null;
+  clearTimeout(micIdle);
   // the venv's python.exe is a launcher that starts the real Python as its child: end both, or the mic stays on
   if (child?.pid) spawn("taskkill", ["/pid", String(child.pid), "/T", "/F"], { windowsHide: true }).on("error", () => child.kill());
   ui("mic", { state: "off" });
@@ -158,8 +165,9 @@ function toggleMic() {
   readline.createInterface({ input: child.stdout }).on("line", (text) => {
     if (child !== ears) return;
     if (text.startsWith("@")) return ui("level", { value: Number(text.slice(1)) });
-    if (text === "READY") return ui("mic", { state: "on" });
+    if (text === "READY") { stillHere(); return ui("mic", { state: "on" }); }
     if (text.startsWith("ERR:")) return ui("error", { text });
+    stillHere(); // she heard words, even ones not meant for her
     const word = text.trim().replace(/[.!,]+$/, "").toLowerCase();
     if (word === "stop") stop();
     else if (word === "stop listening") stopMic();
