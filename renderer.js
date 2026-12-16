@@ -4,7 +4,7 @@ const frame = $("lucy"), hit = $("hit"), text = $("text"), cmd = $("cmd"), card 
 const lucy = () => frame.contentWindow?.lucy;
 
 const AWAKE_MS = 6000, QUIET_AFTER = 900, CARD_MS = 7000;
-let mic = "off", busy = false, task = "", flash = null, flashTimer = 0, cardTimer = 0;
+let mic = "off", busy = false, task = "", doing = "", flash = null, flashTimer = 0, cardTimer = 0;
 let lastLoud = 0, lastUsed = 0, holdUntil = 0, answered = false, anim = "";
 
 // hold: how long the listening looks must leave this animation alone
@@ -42,7 +42,7 @@ function render() {
   if (Date.now() < holdUntil) { /* let the waking or yawning finish */ }
   else if (mic === "on" && !busy && !flash) listenAnim(talking);
   else if (anim.startsWith("listen:")) play("");
-  text.textContent = mic === "loading" ? "Waking up…" : busy ? task : mic === "on" ? "Listening…" : asleep() ? "Tap Lucy to wake her" : "Tap Lucy to talk";
+  text.textContent = mic === "loading" ? "Waking up…" : busy ? doing : mic === "on" ? "Listening…" : asleep() ? "Tap Lucy to wake her" : "Tap Lucy to talk";
   stopButton.disabled = !busy;
 }
 
@@ -60,6 +60,11 @@ function showCard(message) {
 }
 function hideCard() { clearTimeout(cardTimer); card.classList.remove("open"); }
 
+// What the pill says while she works: "Working…" when a command goes in, then what she is doing.
+const DOING = { get_window_state: "Looking…", list_windows: "Looking…", get_desktop_state: "Looking…", zoom: "Looking…", screenshot: "Looking…",
+  verify_state: "Checking…", click: "Clicking…", double_click: "Clicking…", right_click: "Clicking…", type_text: "Typing…", set_value: "Typing…",
+  press_key: "Pressing keys…", hotkey: "Pressing keys…", scroll: "Scrolling…", drag: "Dragging…", launch_app: "Opening the app…",
+  bring_to_front: "Switching windows…", set_agent_cursor_motion: "Getting ready…", move_cursor: "Moving…" };
 const WORKING = { type_text: "act:type", set_value: "act:type", press_key: "act:type", hotkey: "act:type",
   get_window_state: "act:scan", list_windows: "act:scan", get_desktop_state: "act:scan", zoom: "act:scan",
   click: "act:focus", double_click: "act:focus", launch_app: "act:aha" };
@@ -85,8 +90,8 @@ widget.on((m) => {
     if (m.state === "loading") play("show", 1800); // wakes up: eyes wide, then a happy hop
     if (m.state === "off") { play("act:yawn", 3400); lastUsed = Date.now() - AWAKE_MS + 3500; } // yawns, then dozes off
   }
-  if (m.type === "task") { busy = true; task = m.text; flash = null; answered = false; hideCard(); play("voice" in m ? "heard" : "think"); }
-  if (m.type === "tool") { busy = true; play(WORKING[m.name] || "act:think"); }
+  if (m.type === "task") { busy = true; task = m.text; doing = "Working…"; flash = null; answered = false; hideCard(); play("voice" in m ? "heard" : "think"); }
+  if (m.type === "tool") { busy = true; doing = DOING[m.name] || (m.name.startsWith("browser_") ? "Using the browser…" : "Executing…"); play(WORKING[m.name] || "act:think"); }
   if (m.type === "reply") {
     const message = m.text.trim();
     if (message === "…" || message === "...") { answered = false; hideCard(); }       // talk that wasn't meant for her
