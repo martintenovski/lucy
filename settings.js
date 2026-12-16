@@ -30,7 +30,7 @@ function showColor(color) {
 }
 $("setup").onclick = () => widget.do("setup-open");
 $("check").onclick = () => { $("check").disabled = true; $("update-text").textContent = "Checking…"; widget.do("update-check"); };
-$("download").onclick = () => widget.do("update-download");
+$("download").onclick = () => { $("download").disabled = $("check").disabled = true; $("update-text").textContent = "Starting the download…"; widget.do("update-download"); };
 $("repo").onclick = () => widget.do("open-repo");
 $("close").onclick = () => window.close();
 document.body.onclick = (e) => { if (e.target.dataset.url) widget.do("open-link", e.target.dataset.url); };
@@ -100,11 +100,24 @@ widget.on((m) => {
     $("setup-state").textContent = m.setupReady ? "Ready" : "Needs attention";
     $("setup-card").className = "card" + (m.setupReady ? " ok" : " failed");
   }
+  if (m.type === "update-progress") {
+    if (m.error) {
+      $("download").disabled = $("check").disabled = false;
+      $("update-title").textContent = "Couldn't update";
+      $("update-text").textContent = m.error;
+    } else if (m.dryRun) {
+      $("update-text").textContent = `Downloaded (test run, not installed): ${m.dryRun}`;
+    } else {
+      $("update-title").textContent = m.installing ? "Installing the update…" : "Downloading the update…";
+      $("update-text").textContent = m.installing ? "Lucy will close and start again in a moment." : `${m.percent}%`;
+    }
+  }
   if (m.type === "update") {
+    $("download").disabled = false;
     $("check").disabled = false;
     $("download").hidden = !m.newer;
     $("update-title").textContent = m.error ? "Couldn't check for updates" : m.newer ? `Lucy ${m.latest} is available` : "You're up to date";
-    $("update-text").textContent = m.error ? m.error : m.newer ? `You have ${m.version}. Download the new installer and run it; your settings stay.` : `Version ${m.version} is the latest.`;
+    $("update-text").textContent = m.error ? m.error : m.newer ? `You have ${m.version}. Lucy downloads it, installs it and restarts. Your settings stay.` : `Version ${m.version} is the latest.`;
   }
 });
 widget.do("settings-get");

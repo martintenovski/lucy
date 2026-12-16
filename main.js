@@ -313,11 +313,14 @@ async function sendSettings() {
     packaged: app.isPackaged, startWithWindows: app.getLoginItemSettings().openAtLogin, setupReady: Object.values(setup).every(Boolean) });
 }
 
-// Newer = a higher version number on the repo's latest GitHub release. The user downloads and runs its installer.
+// Newer = a higher version number on the repo's latest GitHub release. Lucy downloads its installer and runs it quietly.
 const newerThan = (a, b) => { const x = a.split(".").map(Number), y = b.split(".").map(Number); for (let i = 0; i < 3; i++) if ((x[i] || 0) !== (y[i] || 0)) return (x[i] || 0) > (y[i] || 0); return false; };
-let release = null;
+// Test hooks: --pretend-version=<x.y.z> makes an older build, --update-dry-run downloads but doesn't install.
+const pretendVersion = process.argv.find((a) => a.startsWith("--pretend-version="))?.split("=")[1];
+const toSettings = (type, data) => { if (settingsWin && !settingsWin.isDestroyed()) settingsWin.webContents.send("ui", { type, ...data }); };
+let release = null, updating = false;
 async function checkUpdates() {
-  const version = app.getVersion();
+  const version = pretendVersion || app.getVersion();
   try {
     const res = await fetch(`https://api.github.com/repos/${REPO}/releases/latest`, { headers: { Accept: "application/vnd.github+json" } });
     if (!res.ok) throw new Error(res.status === 404 ? "No releases published yet." : `GitHub answered ${res.status}.`);
@@ -328,9 +331,36 @@ async function checkUpdates() {
     settingsWin?.webContents.send("ui", { type: "update", version, error: e.message });
   }
 }
-function downloadUpdate() {
-  const installer = release?.assets?.find((a) => a.name.endsWith(".exe"));
-  shell.openExternal(installer?.browser_download_url || release?.html_url || `https://github.com/${REPO}/releases/latest`);
+// Download the new installer into the temp folder with progress, then run it silently and quit:
+// it replaces this Lucy and starts the new one (--force-run). Settings and the speech engine stay where they are.
+async function downloadUpdate() {
+  const asset = release?.assets?.find((a) => a.name.endsWith(".exe"));
+  if (!asset || updating) return;
+  updating = true;
+  const file = path.join(os.tmpdir(), asset.name);
+  try {
+    const res = await fetch(asset.browser_download_url);
+    if (!res.ok || !res.body) throw new Error(`The download failed (GitHub answered ${res.status}).`);
+    const total = asset.size || Number(res.headers.get("content-length")) || 0;
+    const out = fs.createWriteStream(file);
+    let got = 0, shown = -1;
+    for await (const chunk of res.body) {
+      if (!out.write(chunk)) await new Promise((drained) => out.once("drain", drained));
+      got += chunk.length;
+      const percent = total ? Math.floor((got / total) * 100) : 0;
+      if (percent !== shown) toSettings("update-progress", { percent: (shown = percent) });
+    }
+    await new Promise((done, fail) => { out.on("error", fail); out.end(done); });
+    if (total && fs.statSync(file).size !== total) throw new Error("The download was incomplete. Try again.");
+    toSettings("update-progress", { percent: 100, installing: true });
+    if (process.argv.includes("--update-dry-run")) { updating = false; return toSettings("update-progress", { dryRun: file }); }
+    spawn(file, ["/S", "--force-run"], { detached: true, stdio: "ignore", windowsHide: true }).unref();
+    setTimeout(() => app.quit(), 500);
+  } catch (e) {
+    updating = false;
+    fs.rmSync(file, { force: true });
+    toSettings("update-progress", { error: e.message });
+  }
 }
 
 // ---- window ----
@@ -342,6 +372,8 @@ const wake = () => { show(); toggleMic(); };
 if (!app.requestSingleInstanceLock()) app.quit();
 else app.whenReady().then(() => {
   fs.mkdirSync(DATA, { recursive: true });
+  // the installer of the update that just ran is no longer needed
+  for (const name of fs.readdirSync(os.tmpdir())) if (/^Lucy-Setup-.*\.exe$/.test(name)) fs.rm(path.join(os.tmpdir(), name), { force: true }, () => {});
   fs.writeFileSync(CUA_CONFIG, JSON.stringify({ mcpServers: { cua: { command: CUA, args: ["mcp"] } } }));
   if (app.isPackaged && !settings.autostartSet) { app.setLoginItemSettings({ openAtLogin: true }); save({ autostartSet: true }); }
 
@@ -436,6 +468,14 @@ else app.whenReady().then(() => {
     if (arg("say")) send(arg("say"));
     if (arg("setup")) { openSetup(); runSetup(arg("setup")); } // --setup=<claude|signin|cua|speech|all>
     if (process.argv.includes("--settings")) openSettings();
+    if (process.argv.includes("--test-update")) { // opens Settings at Updates, checks and downloads
+      openSettings();
+      settingsWin.webContents.once("did-finish-load", async () => {
+        await settingsWin.webContents.executeJavaScript('document.querySelector("main").scrollTop = 1e6');
+        await checkUpdates();
+        downloadUpdate();
+      });
+    }
     if (arg("shot")) setTimeout(async () => { fs.writeFileSync(arg("shot"), (await win.webContents.capturePage()).toPNG()); }, Number(arg("after")) || 2500);
   }, 1200));
 });
