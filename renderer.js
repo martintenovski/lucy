@@ -114,7 +114,7 @@ setInterval(() => {
   }));
 }, 200);
 
-let drag = null;
+let drag = null, pets = 0;
 addEventListener("mousemove", (e) => {
   if (!drag) return;
   const dx = e.screenX - drag.x, dy = e.screenY - drag.y;
@@ -125,7 +125,8 @@ addEventListener("mousemove", (e) => {
 });
 hit.addEventListener("mousedown", (e) => { if (e.button === 0) drag = { x: e.screenX, y: e.screenY, moved: false }; });
 addEventListener("mouseup", () => {
-  if (drag && !drag.moved && !busy && mic !== "on") play("rx:boop@1", 900); // a click on Lucy is just a boop; the mic is its own button
+  // a click on Lucy makes her happy (a heart and rosy cheeks, or a giggle); the mic is its own button
+  if (drag && !drag.moved && !busy && mic !== "on") { pets = (pets + 1) % 2; play(pets ? "rx:kiss" : "rx:giggle", pets ? 1300 : 1800); }
   drag = null;
 });
 addEventListener("contextmenu", (e) => { e.preventDefault(); widget.do("menu"); });
