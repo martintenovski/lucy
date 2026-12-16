@@ -47,6 +47,7 @@ function render() {
   else if (anim.startsWith("listen:")) play("");
   text.textContent = busy ? doing : mic === "loading" ? STARTING[Math.min(STARTING.length - 1, Math.floor((Date.now() - loadingSince) / 900))] : mic === "on" ? "Listening…" : "Start talking with Lucy →";
   stopButton.disabled = !busy;
+  $("pill").classList.toggle("short", mic !== "off" && !busy);
   micButton.classList.toggle("on", mic !== "off");          // inverted colors while the mic is on
   micButton.classList.toggle("loading", mic === "loading");
   micButton.title = mic === "off" ? "Turn the mic on" : "Turn the mic off";
