@@ -51,7 +51,7 @@ const W = 360, H = 400;
 const ICON = path.join(__dirname, "lucy.ico");
 let tray = null, quitting = false, hotkey = "", hotkeyError = "", win, setupWin = null, settingsWin = null, claude = null, ears = null, busy = false, restartAfter = false, lastError = "";
 
-const ui = (type, data = {}) => { if (type === "mic") tray?.setToolTip(data.state === "off" ? "Lucy - asleep" : "Lucy - listening"); if (win && !win.isDestroyed()) win.webContents.send("ui", { type, ...data }); };
+const ui = (type, data = {}) => { if (type === "mic") tray?.setToolTip(data.state === "off" ? "Lucy - mic off" : "Lucy - listening"); if (win && !win.isDestroyed()) win.webContents.send("ui", { type, ...data }); };
 const setupLog = []; // replayed when the setup window (re)opens
 const toSetup = (type, data = {}) => { if (type === "log") setupLog.push(data); if (setupWin && !setupWin.isDestroyed()) setupWin.webContents.send("ui", { type, ...data }); };
 
@@ -144,7 +144,8 @@ function stop() {
 function stopMic() {
   const child = ears;
   ears = null;
-  child?.kill();
+  // the venv's python.exe is a launcher that starts the real Python as its child: end both, or the mic stays on
+  if (child?.pid) spawn("taskkill", ["/pid", String(child.pid), "/T", "/F"], { windowsHide: true }).on("error", () => child.kill());
   ui("mic", { state: "off" });
 }
 
@@ -292,7 +293,7 @@ async function applyIcon() {
   sendIcon(setupWin); sendIcon(settingsWin);
 }
 
-// ---- wake-up shortcut: the user's choice, else the first free default ----
+// ---- mic shortcut: the user's choice, else the first free default ----
 const DEFAULT_KEYS = ["Control+Alt+M", "Control+Alt+J"];
 const keyLabel = (keys) => keys.replace(/Control/g, "Ctrl").replace(/Super/g, "Win");
 function tryKeys(list) {
@@ -367,7 +368,7 @@ async function downloadUpdate() {
 
 app.setAppUserModelId("com.martintenovski.lucy");
 const show = () => { win.show(); win.setSkipTaskbar(true); win.moveTop(); };
-const wake = () => { show(); toggleMic(); };
+const wake = () => { show(); toggleMic(); }; // shows her and turns the mic on or off
 
 if (!app.requestSingleInstanceLock()) app.quit();
 else app.whenReady().then(() => {
@@ -410,7 +411,7 @@ else app.whenReady().then(() => {
   // Built fresh each time so the ticks show the current choice.
   const menu = (extra = []) => Menu.buildFromTemplate([
     ...extra,
-    { label: `Listen on/off${hotkey ? `  (${keyLabel(hotkey)})` : ""}`, click: wake },
+    { label: `Mic on/off${hotkey ? `  (${keyLabel(hotkey)})` : ""}`, click: wake },
     { label: "Model", submenu: MODELS.map(([id, label]) => ({ label, type: "radio", checked: settings.model === id, click: () => choose({ model: id }) })) },
     { label: "Effort", submenu: EFFORTS.map(([id, label]) => ({ label, type: "radio", checked: settings.effort === id, click: () => choose({ effort: id }) })) },
     { type: "separator" },
@@ -419,7 +420,7 @@ else app.whenReady().then(() => {
     { label: "Quit Lucy", click: () => app.quit() },
   ]);
   tray = new Tray(ICON);
-  tray.setToolTip("Lucy - asleep");
+  tray.setToolTip("Lucy - mic off");
   applyIcon();
   tray.on("click", show);
   tray.on("right-click", () => tray.popUpContextMenu(menu([{ label: "Show Lucy", click: show }])));

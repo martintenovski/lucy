@@ -95,7 +95,7 @@ widget.on((m) => {
     $("copyright").textContent = `© ${new Date().getFullYear()} Martin Tenovski`;
     current = m.hotkey;
     if (!recording) record(false);
-    $("hotkey-text").textContent = m.hotkeyError || "Wakes Lucy and starts listening, from any app.";
+    $("hotkey-text").textContent = m.hotkeyError || "Turns the mic on or off, from any app.";
     $("hotkey-text").classList.toggle("error", !!m.hotkeyError);
     $("setup-state").textContent = m.setupReady ? "Ready" : "Needs attention";
     $("setup-card").className = "card" + (m.setupReady ? " ok" : " failed");

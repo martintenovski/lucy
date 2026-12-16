@@ -21,12 +21,12 @@ You need a Claude Pro or Max plan (the free plan doesn't include Claude Code).
 
 ## Using her
 
-- **Click Lucy** to wake her up and start listening. Click again to let her sleep.
+- **Mic button** in the bar turns listening on and off. While it's on, the button's colors flip.
 - **Talk** and she does it while you keep talking. Say **"stop"** to cancel the current task, or **"stop listening"**.
-- **Keyboard button** in the pill: type a command instead.
+- **Start talking with Lucy →**: click the bar's text to type a command instead.
 - **Drag** her anywhere. **Right-click** her (or the tray icon) for **Model**, **Effort**, **Settings…**, **Hide Lucy** and **Quit Lucy**.
-- **Settings** has the model and effort, Lucy's color, a glass or solid input bar in light or dark mode, **Start with Windows**, your own wake-up shortcut, the setup status and **Check for updates**.
-- **Ctrl+Alt+M** (or Ctrl+Alt+J if that's taken) wakes her from anywhere. Pick your own in Settings.
+- **Settings** has the model and effort, Lucy's color, a glass or solid input bar in light or dark mode, **Start with Windows**, your own mic shortcut, the setup status and **Check for updates**.
+- **Ctrl+Alt+M** (or Ctrl+Alt+J if that's taken) turns the mic on or off from anywhere. Pick your own in Settings.
 
 She asks before sending, deleting, buying or submitting anything you didn't clearly ask for, and never types passwords or payment details.
 

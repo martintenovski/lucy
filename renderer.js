@@ -1,15 +1,14 @@
 // What Lucy does for each thing the widget is doing, plus the status pill and message card.
 const $ = (id) => document.getElementById(id);
-const frame = $("lucy"), hit = $("hit"), text = $("text"), cmd = $("cmd"), card = $("card"), reply = $("reply"), stopButton = $("stop");
+const frame = $("lucy"), hit = $("hit"), text = $("text"), cmd = $("cmd"), card = $("card"), reply = $("reply"), stopButton = $("stop"), micButton = $("mic");
 const lucy = () => frame.contentWindow?.lucy;
 
-const AWAKE_MS = 6000, QUIET_AFTER = 900, CARD_MS = 7000;
+const QUIET_AFTER = 900, CARD_MS = 7000;
 let mic = "off", busy = false, task = "", doing = "", flash = null, flashTimer = 0, cardTimer = 0;
-let lastLoud = 0, lastUsed = 0, holdUntil = 0, answered = false, anim = "";
+let lastLoud = 0, holdUntil = 0, answered = false, anim = "";
 
 // hold: how long the listening looks must leave this animation alone
 const play = (key, hold = 0) => { anim = key; holdUntil = Date.now() + hold; lucy()?.anim(key, 0, true); };
-const asleep = () => mic === "off" && !busy && !flash && Date.now() - lastUsed > AWAKE_MS;
 
 // Listening looks from her anims.js: she leans in while you are quiet; while you talk she takes turns between
 // all ears (eyes grow with your voice), nodding along and a curious head tilt.
@@ -34,16 +33,19 @@ let target = 0, shown = 0;
   requestAnimationFrame(bounce);
 })();
 
-// One place decides her mood, the pill text and the stop button.
+// One place decides her mood, the pill text and the buttons. She is always awake.
 function render() {
   const talking = mic === "on" && Date.now() - lastLoud < QUIET_AFTER;
-  const mood = flash || (busy ? "busy" : mic === "on" ? "listening" : asleep() ? "asleep" : "awake");
+  const mood = flash || (busy ? "busy" : mic === "on" ? "listening" : "awake");
   lucy()?.set(mood);
-  if (Date.now() < holdUntil) { /* let the waking or yawning finish */ }
+  if (Date.now() < holdUntil) { /* let a short reaction finish */ }
   else if (mic === "on" && !busy && !flash) listenAnim(talking);
   else if (anim.startsWith("listen:")) play("");
-  text.textContent = mic === "loading" ? "Waking up…" : busy ? doing : mic === "on" ? "Listening…" : asleep() ? "Tap Lucy to wake her" : "Tap Lucy to talk";
+  text.textContent = busy ? doing : mic === "loading" ? "Starting the mic…" : mic === "on" ? "Listening…" : "Start talking with Lucy →";
   stopButton.disabled = !busy;
+  micButton.classList.toggle("on", mic !== "off");          // inverted colors while the mic is on
+  micButton.classList.toggle("loading", mic === "loading");
+  micButton.title = mic === "off" ? "Turn the mic on" : "Turn the mic off";
 }
 
 function flashMood(mood, ms) {
@@ -73,7 +75,7 @@ widget.on((m) => {
   if (m.type === "look") { // from Settings: her color, the bar's style and light or dark
     document.body.classList.toggle("light", m.theme === "light");
     document.body.classList.toggle("solid", m.bar === "solid");
-    const src = `character/index.html?embed&size=0.66&mood=${asleep() ? "asleep" : "awake"}&color=${m.color.slice(1)}`;
+    const src = `character/index.html?embed&size=0.66&mood=awake&color=${m.color.slice(1)}`;
     if (frame.getAttribute("src") !== src) { frame.src = src; anim = ""; }
     return;
   }
@@ -84,11 +86,10 @@ widget.on((m) => {
     target = m.value > 0.015 ? level : 0;
     return render();
   }
-  lastUsed = Date.now();
   if (m.type === "mic") {
     mic = m.state; flash = null;
-    if (m.state === "loading") play("show", 1800); // wakes up: eyes wide, then a happy hop
-    if (m.state === "off") { play("act:yawn", 3400); lastUsed = Date.now() - AWAKE_MS + 3500; } // yawns, then dozes off
+    if (m.state === "loading") play("show", 1800); // eyes wide, then a happy hop: she is ready to listen
+    if (m.state === "off") play("act:smile", 1500);
   }
   if (m.type === "task") { busy = true; task = m.text; doing = "Working…"; flash = null; answered = false; hideCard(); play("voice" in m ? "heard" : "think"); }
   if (m.type === "tool") { busy = true; doing = DOING[m.name] || (m.name.startsWith("browser_") ? "Using the browser…" : "Executing…"); play(WORKING[m.name] || "act:think"); }
@@ -124,7 +125,7 @@ addEventListener("mousemove", (e) => {
 });
 hit.addEventListener("mousedown", (e) => { if (e.button === 0) drag = { x: e.screenX, y: e.screenY, moved: false }; });
 addEventListener("mouseup", () => {
-  if (drag && !drag.moved) { lastUsed = Date.now(); console.log("lucy clicked"); widget.do("mic"); }
+  if (drag && !drag.moved && !busy && mic !== "on") play("rx:boop@1", 900); // a click on Lucy is just a boop; the mic is its own button
   drag = null;
 });
 addEventListener("contextmenu", (e) => { e.preventDefault(); widget.do("menu"); });
@@ -136,9 +137,9 @@ function typing(on) {
   text.hidden = on;
   if (on) cmd.focus();
 }
-$("type").onmousedown = (e) => e.preventDefault(); // keep focus in the input, so the button toggles it cleanly
-$("type").onclick = () => typing(cmd.hidden);
-text.onclick = () => typing(true); // the pill's text is the input field too
+micButton.onmousedown = (e) => e.preventDefault(); // don't take focus from the input
+micButton.onclick = () => widget.do("mic");
+text.onclick = () => typing(true); // the pill's text is the input field
 cmd.onblur = () => { if (!cmd.value.trim()) typing(false); }; // clicked away without typing
 cmd.onkeydown = (e) => {
   if (e.key === "Escape") typing(false);
@@ -147,14 +148,12 @@ cmd.onkeydown = (e) => {
 
 // Now and then an idle Lucy does something (her embed mode leaves that to the host).
 const IDLE = ["act:wink", "act:smirk", "act:take", "act:smile", "act:hum"];
-const DOZING = ["act:bubble", "act:dream", "act:stir", "act:smack"];
 (function fidget() {
   setTimeout(() => {
     if (mic === "off" && !busy && !flash && Date.now() >= holdUntil) {
-      const acts = asleep() ? DOZING : IDLE;
-      play(acts[Math.floor(Math.random() * acts.length)]);
+      play(IDLE[Math.floor(Math.random() * IDLE.length)]);
     }
     fidget();
   }, 9000 + Math.random() * 9000);
 })();
-setInterval(render, 500); // notices quiet, bedtime and a late-loading Lucy
+setInterval(render, 500); // notices quiet and a late-loading Lucy
