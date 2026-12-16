@@ -131,7 +131,10 @@ function typing(on) {
   text.hidden = on;
   if (on) cmd.focus();
 }
+$("type").onmousedown = (e) => e.preventDefault(); // keep focus in the input, so the button toggles it cleanly
 $("type").onclick = () => typing(cmd.hidden);
+text.onclick = () => typing(true); // the pill's text is the input field too
+cmd.onblur = () => { if (!cmd.value.trim()) typing(false); }; // clicked away without typing
 cmd.onkeydown = (e) => {
   if (e.key === "Escape") typing(false);
   if (e.key === "Enter" && cmd.value.trim()) { widget.do("send", cmd.value.trim()); cmd.value = ""; typing(false); }
