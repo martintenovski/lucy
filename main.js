@@ -16,7 +16,7 @@ const SETTINGS = path.join(app.getPath("userData"), "settings.json");
 const REPO = "martintenovski/lucy"; // public GitHub repo: releases are the updates
 
 // The official, unmodified Claude Code that the user installed and signed in to themselves. Lucy never sees their login.
-const findClaude = () => [path.join(os.homedir(), ".local", "bin", "claude.exe"),
+const findClaude = () => [path.join(os.homedir(), ".local", "bin", "claude.exe"), path.join(process.env.LOCALAPPDATA || "", "Microsoft", "WinGet", "Links", "claude.exe"),
   ...(process.env.PATH || "").split(";").filter(Boolean).map((dir) => path.join(dir, "claude.exe"))].find((p) => fs.existsSync(p));
 
 const MODELS = [["sonnet", "Sonnet"], ["opus", "Opus"], ["fable", "Fable"], ["haiku", "Haiku"]];
@@ -197,14 +197,16 @@ async function checkSetup() {
   return state;
 }
 
+// An installer gets no keyboard (a question it asks ends instead of waiting) and 20 minutes at most.
 function runLogged(exe, args) {
   return new Promise((done) => {
-    const child = spawn(exe, args, { cwd: DATA, env: cleanEnv(), windowsHide: true });
+    const child = spawn(exe, args, { cwd: DATA, env: cleanEnv(), windowsHide: true, stdio: ["ignore", "pipe", "pipe"] });
+    const limit = setTimeout(() => { toSetup("log", { line: "This took too long, so Lucy stopped it. Check your internet connection and try again." }); spawn("taskkill", ["/pid", String(child.pid), "/T", "/F"], { windowsHide: true }); }, 20 * 60 * 1000);
     for (const stream of [child.stdout, child.stderr]) {
       readline.createInterface({ input: stream }).on("line", (line) => { if (line.trim()) toSetup("log", { line }); });
     }
-    child.on("exit", (code) => done(code === 0));
-    child.on("error", (e) => { toSetup("log", { line: e.message }); done(false); });
+    child.on("exit", (code) => { clearTimeout(limit); done(code === 0); });
+    child.on("error", (e) => { clearTimeout(limit); toSetup("log", { line: e.message }); done(false); });
   });
 }
 const powershell = (command) => runLogged("powershell.exe", ["-NoProfile", "-ExecutionPolicy", "Bypass", "-Command", command]);
@@ -223,7 +225,7 @@ async function signIn() {
 }
 
 const STEPS = {
-  claude: () => powershell("irm https://claude.ai/install.ps1 | iex"),
+  claude: () => { toSetup("log", { line: "Downloading Claude Code from Anthropic. This can take a few minutes…" }); return powershell("irm https://claude.ai/install.ps1 | iex"); },
   signin: signIn,
   cua: () => powershell("irm https://cua.ai/driver/install.ps1 | iex"),
   speech: () => runLogged("powershell.exe", ["-NoProfile", "-ExecutionPolicy", "Bypass", "-File", path.join(__dirname, "setup-speech.ps1"), SPEECH]),
@@ -256,7 +258,7 @@ function openSetup() {
 function fluentWindow(file, title, width, height) {
   nativeTheme.themeSource = "dark"; // dark title bar and scrollbars
   const w = new BrowserWindow({ width, height, minWidth: 600, minHeight: 520, title, icon, autoHideMenuBar: true,
-    backgroundMaterial: "mica", backgroundColor: "#00000000", // Windows 11's own window material
+    backgroundColor: "#202020", // solid, like Windows' dark mode: Mica turned light on PCs in light mode and hid the text
     webPreferences: { preload: path.join(__dirname, "preload.js") } });
   w.loadFile(file);
   w.webContents.on("did-finish-load", () => sendIcon(w));
