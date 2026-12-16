@@ -1,7 +1,7 @@
 {
   "name": "lucy-widget",
   "productName": "Lucy",
-  "version": "0.7.0",
+  "version": "0.7.1",
   "description": "A voice-controlled desktop buddy that uses your own Claude subscription and Cua Driver",
   "author": { "name": "Bearacle LLC", "url": "https://bearacle.com" },
   "private": true,
