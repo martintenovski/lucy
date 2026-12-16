@@ -5,4 +5,9 @@
   /* her face fills the whole icon: the page is bigger than the window so her body reaches the edges */
   iframe { position: absolute; left: -104px; top: -104px; width: 720px; height: 720px; border: 0; color-scheme: normal; }
 </style>
-<iframe src="character/index.html?embed&size=1&mood=awake" scrolling="no"></iframe>
+<iframe scrolling="no"></iframe>
+<script>
+  // ?color=rrggbb paints her in that color (Lucy's own default when absent)
+  const color = new URLSearchParams(location.search).get("color");
+  document.querySelector("iframe").src = "character/index.html?embed&size=1&mood=awake" + (color ? "&color=" + color : "");
+</script>

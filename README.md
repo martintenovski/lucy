@@ -25,8 +25,8 @@ You need a Claude Pro or Max plan (the free plan doesn't include Claude Code).
 - **Talk** and she does it while you keep talking. Say **"stop"** to cancel the current task, or **"stop listening"**.
 - **Keyboard button** in the pill: type a command instead.
 - **Drag** her anywhere. **Right-click** her (or the tray icon) for **Model**, **Effort**, **Settings…**, **Hide Lucy** and **Quit Lucy**.
-- **Settings** has the model and effort, **Start with Windows**, the setup status, **Check for updates** and the About section.
-- **Ctrl+Alt+M** (or Ctrl+Alt+J if that's taken) wakes her from anywhere.
+- **Settings** has the model and effort, Lucy's color, a glass or solid input bar in light or dark mode, **Start with Windows**, your own wake-up shortcut, the setup status and **Check for updates**.
+- **Ctrl+Alt+M** (or Ctrl+Alt+J if that's taken) wakes her from anywhere. Pick your own in Settings.
 
 She asks before sending, deleting, buying or submitting anything you didn't clearly ask for, and never types passwords or payment details.
 
@@ -49,3 +49,5 @@ npm run dist       # build dist\Lucy-Setup-<version>.exe
 ```
 
 The character comes from the Lucy Buddy project, built on the `@norbert_bodziony/bloub` package (MIT, see `character/BLOUB-LICENSE`).
+
+© 2026 Martin Tenovski, [Bearacle LLC](https://bearacle.com)

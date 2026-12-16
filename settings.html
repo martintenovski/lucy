@@ -4,11 +4,30 @@
 <meta charset="utf-8">
 <title>Lucy settings</title>
 <link rel="stylesheet" href="fluent.css">
+<style>
+  /* Lucy's color: a card with a full-width grid, like Windows' accent color picker */
+  .card.stack { flex-direction: column; align-items: stretch; gap: 14px; padding: 16px; }
+  .card.stack .row { display: flex; align-items: center; gap: 16px; }
+  #colors { display: grid; grid-template-columns: repeat(auto-fill, minmax(52px, 1fr)); gap: 10px 6px; padding-left: 36px; }
+  .swatch { display: flex; flex-direction: column; align-items: center; gap: 5px; font-size: 11px; color: rgba(255,255,255,.6); cursor: default; }
+  .swatch i { position: relative; width: 38px; height: 38px; border-radius: 8px; background: var(--c); box-shadow: inset 0 0 0 1px rgba(255,255,255,.14);
+    display: grid; place-items: center; transition: transform .12s; font: 14px "Segoe Fluent Icons", "Segoe MDL2 Assets"; font-style: normal; color: var(--ink); }
+  .swatch:hover i { transform: scale(1.08); }
+  .swatch.on { color: #fff; }
+  .swatch.on i { box-shadow: 0 0 0 2px #202128, 0 0 0 4px #fff; }
+  .swatch.on i::after { content: "\E73E"; }
+  .swatch.custom i { background: conic-gradient(#e8483f, #f5a524, #3ecf8e, #3b93f0, #8b5cf6, #e152b0, #e8483f); }
+  .swatch.custom:not(.on) i::after { content: "\E710"; color: #fff; text-shadow: 0 0 4px rgba(0,0,0,.6); }
+  .swatch.custom.on i { background: var(--c); }
+  #picker { position: absolute; width: 0; height: 0; opacity: 0; pointer-events: none; }
+  #hotkey.recording { color: #f5b62e; }
+  .error { color: #ff99a4 !important; }
+</style>
 </head>
 <body>
   <main>
     <header>
-      <img src="icon.png" alt="">
+      <img id="logo" src="icon.png" alt="">
       <div>
         <h1>Lucy</h1>
         <p id="version"></p>
@@ -23,28 +42,39 @@
       <div class="what"><b>Effort</b><span>How hard Claude thinks before acting. Higher is slower and uses more of your plan.</span></div>
       <select id="effort"></select></div>
 
+    <h2>Appearance</h2>
+    <div class="card stack">
+      <div class="row"><span class="glyph">&#xE790;</span>
+        <div class="what"><b>Lucy's color</b><span id="color-name"></span></div></div>
+      <div id="colors"></div>
+      <input type="color" id="picker">
+    </div>
+    <div class="card"><span class="glyph">&#xE8A1;</span>
+      <div class="what"><b>Input bar</b><span>Glass lets your desktop show through. Solid is plain and easy to read.</span></div>
+      <select id="bar"><option value="glass">Glass</option><option value="solid">Solid</option></select></div>
+    <div class="card"><span class="glyph">&#xE793;</span>
+      <div class="what"><b>Mode</b><span>For the input bar and Lucy's messages.</span></div>
+      <select id="theme"><option value="dark">Dark</option><option value="light">Light</option></select></div>
+
     <h2>General</h2>
     <div class="card" id="autostart-card"><span class="glyph">&#xE7E8;</span>
       <div class="what"><b>Start with Windows</b><span>Lucy starts asleep when you sign in.</span></div>
       <label class="switch"><span id="autostart-label"></span><input type="checkbox" id="autostart"></label></div>
     <div class="card"><span class="glyph">&#xE765;</span>
-      <div class="what"><b>Wake-up shortcut</b><span>Wakes Lucy and starts listening, from any app.</span></div>
-      <span class="state" id="hotkey"></span></div>
+      <div class="what"><b>Wake-up shortcut</b><span id="hotkey-text">Wakes Lucy and starts listening, from any app.</span></div>
+      <span class="state" id="hotkey"></span><button id="hotkey-change">Change</button></div>
     <div class="card" id="setup-card"><span class="glyph">&#xE90F;</span>
-      <div class="what"><b>Setup</b><span id="setup-text">Claude Code, sign-in, Cua Driver and the speech engine.</span></div>
+      <div class="what"><b>Setup</b><span>Claude Code, sign-in, Cua Driver and the speech engine.</span></div>
       <span class="state" id="setup-state"></span><button id="setup">Open setup</button></div>
 
     <h2>Updates</h2>
-    <div class="card" id="update-card"><span class="glyph">&#xE895;</span>
+    <div class="card"><span class="glyph">&#xE895;</span>
       <div class="what"><b id="update-title">Check for updates</b><span id="update-text">Looks for a newer Lucy on GitHub.</span></div>
       <button id="download" class="accent" hidden>Download</button><button id="check">Check now</button></div>
 
     <h2>About</h2>
     <div class="card"><span class="glyph">&#xE946;</span>
-      <div class="what"><b id="copyright"></b>
-        <span>Thinks with <a data-url="https://code.claude.com">Claude Code</a> using your own Claude account, acts with <a data-url="https://cua.ai">Cua Driver</a>,
-        hears with <a data-url="https://github.com/SYSTRAN/faster-whisper">faster-whisper</a> on this PC. Lucy's character is built on bloub (MIT).
-        Not affiliated with Anthropic.</span></div>
+      <div class="what"><b id="copyright"></b><span><a data-url="https://bearacle.com">Bearacle LLC</a></span></div>
       <button id="repo">GitHub</button></div>
   </main>
   <footer>

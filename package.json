@@ -1,9 +1,9 @@
 {
   "name": "lucy-widget",
   "productName": "Lucy",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "description": "A voice-controlled desktop buddy that uses your own Claude subscription and Cua Driver",
-  "author": "Martin Tenovski",
+  "author": { "name": "Bearacle LLC", "url": "https://bearacle.com" },
   "private": true,
   "main": "main.js",
   "scripts": {
@@ -17,8 +17,9 @@
   "build": {
     "appId": "com.martintenovski.lucy",
     "productName": "Lucy",
+    "copyright": "Copyright © 2026 Martin Tenovski, Bearacle LLC",
     "asar": false,
-    "files": ["main.js", "preload.js", "renderer.js", "index.html", "setup.html", "setup.js", "settings.html", "settings.js", "fluent.css", "setup-speech.ps1", "listen.py", "lucy.ico", "icon.png", "character/**"],
+    "files": ["main.js", "preload.js", "renderer.js", "index.html", "setup.html", "setup.js", "settings.html", "settings.js", "fluent.css", "setup-speech.ps1", "listen.py", "lucy.ico", "icon.png", "make-icon.html", "character/**"],
     "win": { "target": "nsis", "icon": "lucy.ico" },
     "nsis": { "oneClick": true, "perMachine": false, "createDesktopShortcut": true, "shortcutName": "Lucy", "runAfterFinish": true, "artifactName": "Lucy-Setup-${version}.exe" }
   }

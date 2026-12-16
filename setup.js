@@ -16,6 +16,7 @@ $("rows").onclick = (e) => { if (e.target.dataset.step) widget.do("setup-run", e
 $("close").onclick = () => window.close();
 
 widget.on((m) => {
+  if (m.type === "icon") return void (logo.src = m.url); // follows Lucy's color
   if (m.type === "log") {
     const step = STEPS.find(([, name]) => m.line === `--- ${name} ---`);
     if (step) current = step[0];

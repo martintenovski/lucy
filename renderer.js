@@ -65,6 +65,13 @@ const WORKING = { type_text: "act:type", set_value: "act:type", press_key: "act:
   click: "act:focus", double_click: "act:focus", launch_app: "act:aha" };
 
 widget.on((m) => {
+  if (m.type === "look") { // from Settings: her color, the bar's style and light or dark
+    document.body.classList.toggle("light", m.theme === "light");
+    document.body.classList.toggle("solid", m.bar === "solid");
+    const src = `character/index.html?embed&size=0.66&mood=${asleep() ? "asleep" : "awake"}&color=${m.color.slice(1)}`;
+    if (frame.getAttribute("src") !== src) { frame.src = src; anim = ""; }
+    return;
+  }
   if (m.type === "level") {
     const level = Math.min(1, m.value * 9);
     if (m.value > 0.015) lastLoud = Date.now();

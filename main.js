@@ -1,5 +1,5 @@
 // Lucy, main process: window + local Whisper (listen.py) + Claude Code (the user's own subscription) + Cua Driver.
-const { app, BrowserWindow, Menu, globalShortcut, ipcMain, nativeTheme, screen, shell, Tray } = require("electron");
+const { app, BrowserWindow, Menu, globalShortcut, ipcMain, nativeImage, nativeTheme, screen, shell, Tray } = require("electron");
 const { spawn, execFile } = require("child_process");
 const readline = require("readline");
 const fs = require("fs");
@@ -21,7 +21,10 @@ const findClaude = () => [path.join(os.homedir(), ".local", "bin", "claude.exe")
 
 const MODELS = [["sonnet", "Sonnet"], ["opus", "Opus"], ["fable", "Fable"], ["haiku", "Haiku"]];
 const EFFORTS = [["", "Default"], ["low", "Low"], ["medium", "Medium"], ["high", "High"], ["xhigh", "Extra high"], ["max", "Max"]];
-const settings = { model: "sonnet", effort: "", ...(() => { try { return JSON.parse(fs.readFileSync(SETTINGS, "utf8")); } catch { return {}; } })() };
+// bloub's own palette, with Lucy's honey first
+const COLORS = [["#f5a524", "Honey"], ["#f08a24", "Orange"], ["#e8483f", "Red"], ["#e152b0", "Pink"], ["#8b5cf6", "Purple"], ["#3b93f0", "Blue"],
+  ["#2fbfa0", "Teal"], ["#3ecf8e", "Green"], ["#8b5e3c", "Brown"], ["#a3a3a3", "Gray"], ["#f1efe9", "Cream"], ["#0a0a0c", "Ink"]];
+const settings = { model: "sonnet", effort: "", color: "#f5a524", bar: "glass", theme: "dark", hotkey: "", ...(() => { try { return JSON.parse(fs.readFileSync(SETTINGS, "utf8")); } catch { return {}; } })() };
 function save(change) {
   Object.assign(settings, change);
   fs.mkdirSync(path.dirname(SETTINGS), { recursive: true });
@@ -46,7 +49,7 @@ const PROMPT = "You control this Windows PC for the user through the cua tools. 
 
 const W = 360, H = 400;
 const ICON = path.join(__dirname, "lucy.ico");
-let tray = null, quitting = false, hotkey = "", win, setupWin = null, settingsWin = null, claude = null, ears = null, busy = false, restartAfter = false, lastError = "";
+let tray = null, quitting = false, hotkey = "", hotkeyError = "", win, setupWin = null, settingsWin = null, claude = null, ears = null, busy = false, restartAfter = false, lastError = "";
 
 const ui = (type, data = {}) => { if (type === "mic") tray?.setToolTip(data.state === "off" ? "Lucy - asleep" : "Lucy - listening"); if (win && !win.isDestroyed()) win.webContents.send("ui", { type, ...data }); };
 const setupLog = []; // replayed when the setup window (re)opens
@@ -243,22 +246,70 @@ function openSetup() {
 
 function fluentWindow(file, title, width, height) {
   nativeTheme.themeSource = "dark"; // dark title bar and scrollbars
-  const w = new BrowserWindow({ width, height, minWidth: 600, minHeight: 520, title, icon: ICON, autoHideMenuBar: true,
+  const w = new BrowserWindow({ width, height, minWidth: 600, minHeight: 520, title, icon, autoHideMenuBar: true,
     backgroundMaterial: "mica", backgroundColor: "#00000000", // Windows 11's own window material
     webPreferences: { preload: path.join(__dirname, "preload.js") } });
   w.loadFile(file);
+  w.webContents.on("did-finish-load", () => sendIcon(w));
   return w;
 }
 
 function openSettings() {
   if (settingsWin && !settingsWin.isDestroyed()) return settingsWin.focus();
   settingsWin = fluentWindow("settings.html", "Lucy settings", 760, 900);
+  settingsWin.on("closed", registerHotkey); // in case it closed while picking a new shortcut
+}
+
+const sendLook = () => ui("look", { color: settings.color, bar: settings.bar, theme: settings.theme });
+
+// ---- the app icon follows Lucy's color: drawn from Lucy herself (as make-icon.js does), once per color ----
+const DEFAULT_COLOR = "#f5a524";
+let icon = nativeImage.createFromPath(ICON);
+const wait = (ms) => new Promise((done) => setTimeout(done, ms));
+async function drawIcon(color) {
+  const file = path.join(DATA, "icons", color.slice(1) + ".png");
+  if (!fs.existsSync(file)) {
+    const w = new BrowserWindow({ width: 512, height: 512, useContentSize: true, show: false, frame: false, transparent: true, webPreferences: { offscreen: true } });
+    await w.loadFile(path.join(__dirname, "make-icon.html"), { query: { color: color.slice(1) } });
+    await wait(2500);
+    await w.webContents.executeJavaScript('document.querySelector("iframe").contentWindow.lucy.anim("pet:head", 0, true)');
+    await wait(260); // happy squint and rosy cheeks, before the little hearts
+    const image = await w.webContents.capturePage();
+    w.destroy();
+    fs.mkdirSync(path.dirname(file), { recursive: true });
+    fs.writeFileSync(file, image.resize({ width: 256, height: 256, quality: "best" }).toPNG());
+  }
+  return nativeImage.createFromPath(file);
+}
+const sendIcon = (w) => { if (w && !w.isDestroyed()) w.webContents.send("ui", { type: "icon", url: icon.resize({ width: 128, height: 128, quality: "best" }).toDataURL() }); };
+async function applyIcon() {
+  const color = settings.color;
+  const image = color === DEFAULT_COLOR ? nativeImage.createFromPath(ICON) : await drawIcon(color).catch(() => null);
+  if (!image || color !== settings.color) return; // failed, or another color was picked meanwhile
+  icon = image;
+  tray?.setImage(icon.resize({ width: 32, height: 32, quality: "best" }));
+  for (const w of [win, setupWin, settingsWin]) if (w && !w.isDestroyed()) w.setIcon(icon);
+  sendIcon(setupWin); sendIcon(settingsWin);
+}
+
+// ---- wake-up shortcut: the user's choice, else the first free default ----
+const DEFAULT_KEYS = ["Control+Alt+M", "Control+Alt+J"];
+const keyLabel = (keys) => keys.replace(/Control/g, "Ctrl").replace(/Super/g, "Win");
+function tryKeys(list) {
+  globalShortcut.unregisterAll();
+  for (const keys of list) { try { if (globalShortcut.register(keys, wake)) return (hotkey = keys); } catch {} }
+  return (hotkey = "");
+}
+const registerHotkey = () => tryKeys(settings.hotkey ? [settings.hotkey, ...DEFAULT_KEYS] : DEFAULT_KEYS);
+function changeHotkey(keys) {
+  if (tryKeys([keys])) { save({ hotkey: keys }); hotkeyError = ""; }
+  else { registerHotkey(); hotkeyError = `${keyLabel(keys)} is taken by another app. Try another.`; }
 }
 
 async function sendSettings() {
   if (!settingsWin || settingsWin.isDestroyed()) return;
   const setup = await checkSetup();
-  settingsWin.webContents.send("ui", { type: "settings", ...settings, models: MODELS, efforts: EFFORTS, hotkey, version: app.getVersion(),
+  settingsWin.webContents.send("ui", { type: "settings", ...settings, models: MODELS, efforts: EFFORTS, colors: COLORS, hotkey, hotkeyError, version: app.getVersion(),
     packaged: app.isPackaged, startWithWindows: app.getLoginItemSettings().openAtLogin, setupReady: Object.values(setup).every(Boolean) });
 }
 
@@ -317,8 +368,8 @@ else app.whenReady().then(() => {
   win.loadFile("index.html");
   setInterval(() => { if (!win.isDestroyed() && win.isVisible()) win.moveTop(); }, 1000); // moveTop also un-hides
 
-  hotkey = globalShortcut.register("Control+Alt+M", wake) ? "Ctrl+Alt+M"
-    : globalShortcut.register("Control+Alt+J", wake) ? "Ctrl+Alt+J" : "";
+  registerHotkey();
+  win.webContents.on("did-finish-load", sendLook);
 
   // Closing does nothing: she stays on top until "Quit Lucy" (or "Hide Lucy").
   win.on("close", (e) => { if (!quitting) e.preventDefault(); });
@@ -327,7 +378,7 @@ else app.whenReady().then(() => {
   // Built fresh each time so the ticks show the current choice.
   const menu = (extra = []) => Menu.buildFromTemplate([
     ...extra,
-    { label: `Listen on/off${hotkey ? `  (${hotkey})` : ""}`, click: wake },
+    { label: `Listen on/off${hotkey ? `  (${keyLabel(hotkey)})` : ""}`, click: wake },
     { label: "Model", submenu: MODELS.map(([id, label]) => ({ label, type: "radio", checked: settings.model === id, click: () => choose({ model: id }) })) },
     { label: "Effort", submenu: EFFORTS.map(([id, label]) => ({ label, type: "radio", checked: settings.effort === id, click: () => choose({ effort: id }) })) },
     { type: "separator" },
@@ -337,6 +388,7 @@ else app.whenReady().then(() => {
   ]);
   tray = new Tray(ICON);
   tray.setToolTip("Lucy - asleep");
+  applyIcon();
   tray.on("click", show);
   tray.on("right-click", () => tray.popUpContextMenu(menu([{ label: "Show Lucy", click: show }])));
   app.on("second-instance", show); // opening the shortcut again brings her back
@@ -357,9 +409,14 @@ else app.whenReady().then(() => {
   ipcMain.on("setup-open", openSetup);
   ipcMain.on("settings-get", sendSettings);
   ipcMain.on("settings-set", (_, change) => {
-    if ("startWithWindows" in change) { app.setLoginItemSettings({ openAtLogin: !!change.startWithWindows }); return sendSettings(); }
-    choose(change);
+    if ("model" in change || "effort" in change) return choose(change); // restarts Claude with the new choice
+    if ("startWithWindows" in change) app.setLoginItemSettings({ openAtLogin: !!change.startWithWindows });
+    else if ("hotkey" in change) changeHotkey(change.hotkey);
+    else if (change.color && !/^#[0-9a-f]{6}$/i.test(change.color)) return;
+    else { save(change); sendLook(); if (change.color) applyIcon(); } // color, bar, theme
+    sendSettings();
   });
+  ipcMain.on("hotkey-pause", (_, on) => { if (on) globalShortcut.unregisterAll(); else registerHotkey(); });
   ipcMain.on("update-check", checkUpdates);
   ipcMain.on("update-download", downloadUpdate);
   ipcMain.on("open-repo", () => shell.openExternal(`https://github.com/${REPO}`));
