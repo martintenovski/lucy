@@ -335,12 +335,7 @@ async function runSetup(name) {
 // at: a step to open at ("setup").
 function openWelcome(at = "") {
   if (setupWin && !setupWin.isDestroyed()) { if (at) toSetup("goto", { step: at }); return setupWin.focus(); }
-  nativeTheme.themeSource = "dark";
-  setupWin = new BrowserWindow({ width: 1000, height: 680, resizable: false, maximizable: false, fullscreenable: false, title: "Welcome to Lucy", icon,
-    backgroundColor: "#0b0c10", titleBarStyle: "hidden", titleBarOverlay: { color: "#0b0c10", symbolColor: "#c9ccd6", height: 40 }, // always dark, its own title bar
-    webPreferences: { preload: path.join(__dirname, "preload.js") } });
-  setupWin.loadFile("welcome.html", { query: at ? { step: at } : {} });
-  setupWin.webContents.on("did-finish-load", () => sendIcon(setupWin));
+  setupWin = darkWindow("welcome.html", "Welcome to Lucy", { width: 1000, height: 680, resizable: false, maximizable: false }, at ? { step: at } : {});
   setupWin.on("closed", () => {
     setupWin = null;
     if (!settings.onboarded) save({ onboarded: true }); // closed is done too: Settings can show it again
@@ -351,12 +346,13 @@ function openWelcome(at = "") {
 
 // ---- settings window ----
 
-function fluentWindow(file, title, width, height) {
-  nativeTheme.themeSource = "dark"; // dark title bar and scrollbars
-  const w = new BrowserWindow({ width, height, minWidth: 600, minHeight: 520, title, icon, autoHideMenuBar: true,
-    backgroundColor: "#202020", // solid, like Windows' dark mode: Mica turned light on PCs in light mode and hid the text
+// The tour and Settings: always dark, whatever Windows' own mode, with their own title bar (the page draws it)
+function darkWindow(file, title, size, query = {}) {
+  nativeTheme.themeSource = "dark"; // dark scrollbars and pickers
+  const w = new BrowserWindow({ ...size, fullscreenable: false, title, icon, autoHideMenuBar: true,
+    backgroundColor: "#0b0c10", titleBarStyle: "hidden", titleBarOverlay: { color: "#0b0c10", symbolColor: "#c9ccd6", height: 40 },
     webPreferences: { preload: path.join(__dirname, "preload.js") } });
-  w.loadFile(file);
+  w.loadFile(file, { query });
   w.webContents.on("did-finish-load", () => sendIcon(w));
   return w;
 }
@@ -365,11 +361,11 @@ function fluentWindow(file, title, width, height) {
 function openSettings(atUpdates = false) {
   const fresh = !settingsWin || settingsWin.isDestroyed();
   if (fresh) {
-    settingsWin = fluentWindow("settings.html", "Lucy settings", 760, 900);
+    settingsWin = darkWindow("settings.html", "Lucy settings", { width: 1000, height: 700, minWidth: 900, minHeight: 560, maximizable: false });
     settingsWin.on("closed", registerHotkey); // in case it closed while picking a new shortcut
   } else settingsWin.focus();
   if (atUpdates !== true) return;
-  const go = async () => { await settingsWin.webContents.executeJavaScript('document.querySelector("main").scrollTop = 1e6'); await checkUpdates(); };
+  const go = async () => { await settingsWin.webContents.executeJavaScript('jump("updates", false)'); await checkUpdates(); };
   if (fresh) settingsWin.webContents.once("did-finish-load", go); else go();
   return settingsWin;
 }
@@ -702,7 +698,7 @@ else app.whenReady().then(() => {
     if (process.argv.includes("--test-update")) { // opens Settings at Updates, checks and downloads
       openSettings();
       settingsWin.webContents.once("did-finish-load", async () => {
-        await settingsWin.webContents.executeJavaScript('document.querySelector("main").scrollTop = 1e6');
+        await settingsWin.webContents.executeJavaScript('jump("updates", false)');
         await checkUpdates();
         downloadUpdate();
       });
