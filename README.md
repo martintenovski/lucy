@@ -1,10 +1,11 @@
 # Lucy
 
-A small animated buddy who sits on top of your Windows desktop, listens to you, and clicks and types for you.
+A small animated buddy who sits on top of your Windows desktop, listens to you, clicks and types for you, and answers your questions.
 She answers in text, never out loud.
 
 - **Hearing:** speech is turned into text on your own PC with [faster-whisper](https://github.com/SYSTRAN/faster-whisper). Your voice never leaves your computer.
 - **Thinking:** [Claude Code](https://code.claude.com), signed in with **your own** Claude Pro or Max plan.
+- **Answering:** ask her anything and she answers like a regular AI, without touching your PC. For things that change, such as news, weather or prices, she searches the web.
 - **Doing:** [Cua Driver](https://cua.ai) moves an agent cursor in Lucy's color (the nearest of Cua's nine cursor colors) and acts on your apps.
 
 ## Install

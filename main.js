@@ -31,7 +31,8 @@ function save(change) {
   fs.writeFileSync(SETTINGS, JSON.stringify(settings, null, 2));
 }
 
-// No shell or file tools exist in this session (--tools ""), and these Cua tools are blocked on top.
+// The only built-in tool is WebSearch (read-only, for questions about things that change). No shell, file or
+// fetch tools exist in this session, and these Cua tools are blocked on top.
 // run_script is blocked because it could call the other blocked tools from inside. run_steps is allowed: it only
 // runs click, double_click, right_click, set_value, type_text, press_key, hotkey, scroll, drag and move_cursor.
 const BLOCKED = ["kill_app", "run_script", "replay_trajectory", "page", "browser_prepare", "browser_download",
@@ -55,11 +56,15 @@ function cursorSession(color = settings.color) {
   return "lucy-" + (best + 1);
 }
 
-const prompt = () => "You control this Windows PC for the user through the cua tools. " +
-  "Commands are live speech transcripts, one phrase at a time, and more can arrive while you are still working: treat them as additions or corrections. " +
+const prompt = () => "You are Lucy, the user's assistant on this Windows PC. You control the PC through the cua tools, and you are also a regular AI assistant. " +
+  "Messages are live speech transcripts or typed text, one phrase at a time, each starting with the local date and time in brackets; " +
+  "more can arrive while you are still working: treat them as additions or corrections. " +
   "A sentence may arrive split in pieces, and words may be mis-transcribed, so infer the likely intent; ask a short question if unsure. " +
-  "The microphone stays on, so if a phrase is clearly talk with another person and not a command, reply with just … and do nothing. " +
-  "Act immediately and do not narrate. Reply with one short sentence of plain text, no Markdown. " +
+  "The microphone stays on, so if a phrase is clearly talk with another person and not meant for you, reply with just … and do nothing. " +
+  "When the user asks a question, wants an explanation, advice, a translation, a calculation, ideas or a chat, just answer it from your own knowledge: " +
+  "don't touch the PC for that. Use WebSearch only for things that change, such as news, weather, prices, scores or opening hours. " +
+  "Answers are read in a small bubble: plain text, no Markdown or lists, two or three short sentences unless the user asks for more detail. " +
+  "For PC tasks, act immediately and do not narrate. Reply with one short sentence of plain text, no Markdown. " +
   `Pass session '${cursorSession()}' on every cua call that accepts it. In your first reply, call set_agent_cursor_motion with timing 'fixed' and glide_duration_ms 300 ` +
   "in parallel with your first look, never as a step of its own. " +
   "Be fast: every tool call you make costs the user about a second. Make independent calls in parallel. " +
@@ -100,9 +105,9 @@ function startClaude() {
   if (!exe) { ui("error", { text: "Claude Code isn't set up yet." }); openSetup(); return false; }
   const child = start(exe, ["-p", "--input-format", "stream-json", "--output-format", "stream-json", "--verbose",
     "--model", settings.model, ...(settings.effort ? ["--effort", settings.effort] : []),
-    "--tools", "", "--strict-mcp-config", "--mcp-config", CUA_CONFIG, "--setting-sources", "",
+    "--tools", "WebSearch", "--strict-mcp-config", "--mcp-config", CUA_CONFIG, "--setting-sources", "",
     "--disable-slash-commands", "--no-session-persistence", "--permission-mode", "dontAsk",
-    "--allowedTools", "mcp__cua", "--disallowedTools", ...BLOCKED.map((n) => "mcp__cua__" + n), "--system-prompt", prompt()]);
+    "--allowedTools", "mcp__cua", "WebSearch", "--disallowedTools", ...BLOCKED.map((n) => "mcp__cua__" + n), "--system-prompt", prompt()]);
   claude = child;
   readline.createInterface({ input: child.stdout }).on("line", (line) => {
     if (child !== claude) return;
@@ -156,7 +161,8 @@ function send(text) {
   if (!claude && !startClaude()) return;
   busy = true;
   ui("task", { text });
-  claude.stdin.write(JSON.stringify({ type: "user", message: { role: "user", content: text } }) + "\n");
+  const now = new Date().toLocaleString("en-GB", { weekday: "short", day: "numeric", month: "short", year: "numeric", hour: "2-digit", minute: "2-digit" });
+  claude.stdin.write(JSON.stringify({ type: "user", message: { role: "user", content: `[${now}] ${text}` } }) + "\n");
 }
 
 function stop() {

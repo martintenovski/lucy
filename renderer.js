@@ -60,10 +60,14 @@ function flashMood(mood, ms) {
 }
 
 function showCard(message) {
-  reply.textContent = message.replace(/\*\*|__|`/g, ""); // the card is plain text: drop Markdown marks
+  reply.textContent = message
+    .replace(/\n+\s*Sources?:[\s\S]*$/i, "")        // web search answers end with a source list: too long for the card
+    .replace(/\[([^\]]+)\]\([^)]+\)/g, "$1")         // [label](url) → label
+    .replace(/\*\*|__|`|^#+\s*/gm, "").trim();       // the card is plain text: drop Markdown marks
   card.classList.add("open");
   clearTimeout(cardTimer);
-  cardTimer = setTimeout(() => (card.matches(":hover") ? showCard(message) : hideCard()), CARD_MS);
+  const readTime = Math.max(CARD_MS, message.length * 75); // longer answers stay up long enough to read
+  cardTimer = setTimeout(() => (card.matches(":hover") ? showCard(message) : hideCard()), readTime);
 }
 function hideCard() { clearTimeout(cardTimer); card.classList.remove("open"); }
 
@@ -71,10 +75,10 @@ function hideCard() { clearTimeout(cardTimer); card.classList.remove("open"); }
 const DOING = { get_window_state: "Looking…", list_windows: "Looking…", get_desktop_state: "Looking…", zoom: "Looking…", screenshot: "Looking…",
   verify_state: "Checking…", click: "Clicking…", double_click: "Clicking…", right_click: "Clicking…", type_text: "Typing…", set_value: "Typing…",
   press_key: "Pressing keys…", hotkey: "Pressing keys…", scroll: "Scrolling…", drag: "Dragging…", launch_app: "Opening the app…",
-  bring_to_front: "Switching windows…", set_agent_cursor_motion: "Getting ready…", move_cursor: "Moving…", run_steps: "Doing it…" };
+  bring_to_front: "Switching windows…", set_agent_cursor_motion: "Getting ready…", move_cursor: "Moving…", run_steps: "Doing it…", WebSearch: "Searching the web…" };
 const WORKING = { type_text: "act:type", set_value: "act:type", press_key: "act:type", hotkey: "act:type",
   get_window_state: "act:scan", list_windows: "act:scan", get_desktop_state: "act:scan", zoom: "act:scan",
-  click: "act:focus", double_click: "act:focus", run_steps: "act:focus", launch_app: "act:aha" };
+  click: "act:focus", double_click: "act:focus", run_steps: "act:focus", launch_app: "act:aha", WebSearch: "act:scan" };
 
 widget.on((m) => {
   if (m.type === "look") { // from Settings: her color, the bar's style and light or dark
