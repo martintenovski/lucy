@@ -32,9 +32,10 @@ function save(change) {
 }
 
 // The only built-in tool is WebSearch (read-only, for questions about things that change). No shell, file or
-// fetch tools exist in this session, and these Cua tools are blocked on top.
-// run_script is blocked because it could call the other blocked tools from inside. run_steps is allowed: it only
-// runs click, double_click, right_click, set_value, type_text, press_key, hotkey, scroll, drag and move_cursor.
+// fetch tools exist in this session. Cua reaches Claude through cua-filter.js, which shows only the few Cua tools
+// Lucy uses (see KEEP there). These stay blocked here as well, as a second lock: run_script because it could call
+// blocked tools from inside. run_steps only runs click, double_click, right_click, set_value, type_text, press_key,
+// hotkey, scroll, drag and move_cursor.
 const BLOCKED = ["kill_app", "run_script", "replay_trajectory", "page", "browser_prepare", "browser_download",
   "browser_set_input_files", "install_extension", "install_ffmpeg", "set_config", "start_recording"];
 
@@ -371,18 +372,25 @@ const newerThan = (a, b) => { const x = a.split(".").map(Number), y = b.split(".
 const pretendVersion = process.argv.find((a) => a.startsWith("--pretend-version="))?.split("=")[1];
 const toSettings = (type, data) => { if (settingsWin && !settingsWin.isDestroyed()) settingsWin.webContents.send("ui", { type, ...data }); };
 let release = null, updating = false, ready = ""; // ready: a newer version that a check found
-async function checkUpdates() {
+// Also sends the release notes Settings shows: every version newer than this one, or this version's own notes.
+// quiet: a check because Settings opened, so no notification on top of it.
+async function checkUpdates(quiet = false) {
   const version = pretendVersion || app.getVersion();
   try {
-    const res = await fetch(`https://api.github.com/repos/${REPO}/releases/latest`, { headers: { Accept: "application/vnd.github+json" } });
-    if (!res.ok) throw new Error(res.status === 404 ? "No releases published yet." : `GitHub answered ${res.status}.`);
-    release = await res.json();
-    const latest = String(release.tag_name).replace(/^v/, "");
+    const res = await fetch(`https://api.github.com/repos/${REPO}/releases?per_page=20`, { headers: { Accept: "application/vnd.github+json" } });
+    if (!res.ok) throw new Error(`GitHub answered ${res.status}.`);
+    const releases = (await res.json()).filter((r) => !r.draft && !r.prerelease);
+    if (!releases.length) throw new Error("No releases published yet.");
+    const tag = (r) => String(r.tag_name).replace(/^v/, "");
+    release = releases[0];
+    const latest = tag(release);
     const newer = newerThan(latest, version);
+    const notes = releases.filter((r) => (newer ? newerThan(tag(r), version) : tag(r) === version))
+      .map((r) => ({ version: tag(r), date: r.published_at, body: r.body || "" }));
     save({ lastUpdateCheck: Date.now() });
-    toSettings("update", { version, latest, newer });
+    toSettings("update", { version, latest, newer, notes });
     ready = newer ? latest : "";
-    if (newer && settings.notifiedVersion !== latest) announce(latest);
+    if (newer && !quiet && settings.notifiedVersion !== latest) announce(latest);
   } catch (e) {
     toSettings("update", { version, error: e.message });
   }
@@ -452,7 +460,9 @@ else app.whenReady().then(() => {
   fs.mkdirSync(DATA, { recursive: true });
   // the installer of the update that just ran is no longer needed
   for (const name of fs.readdirSync(os.tmpdir())) if (/^Lucy-Setup-.*\.exe$/.test(name)) fs.rm(path.join(os.tmpdir(), name), { force: true }, () => {});
-  fs.writeFileSync(CUA_CONFIG, JSON.stringify({ mcpServers: { cua: { command: CUA, args: ["mcp"] } } }));
+  // Lucy's own Electron runs the filter as plain Node, so no separate Node install is needed.
+  fs.writeFileSync(CUA_CONFIG, JSON.stringify({ mcpServers: { cua: {
+    command: process.execPath, args: [path.join(__dirname, "cua-filter.js"), CUA], env: { ELECTRON_RUN_AS_NODE: "1" } } } }));
   if (app.isPackaged && !settings.autostartSet) { app.setLoginItemSettings({ openAtLogin: true, ...LOGIN }); save({ autostartSet: true }); }
   // Lucy 0.7.1 and older registered no --autostart: rewrite that entry so she can tell a Windows start from a click
   else if (app.isPackaged && app.getLoginItemSettings().openAtLogin) app.setLoginItemSettings({ openAtLogin: true, ...LOGIN });
@@ -524,7 +534,7 @@ else app.whenReady().then(() => {
   });
   ipcMain.on("setup-run", (_, name) => runSetup(name));
   ipcMain.on("setup-open", openSetup);
-  ipcMain.on("settings-get", sendSettings);
+  ipcMain.on("settings-get", () => { sendSettings(); checkUpdates(true); }); // Settings opened: fresh update state and notes
   ipcMain.on("settings-set", (_, change) => {
     if ("model" in change || "effort" in change) return choose(change); // restarts Claude with the new choice
     if ("startWithWindows" in change) app.setLoginItemSettings({ openAtLogin: !!change.startWithWindows, ...LOGIN });
@@ -539,7 +549,7 @@ else app.whenReady().then(() => {
     sendSettings();
   });
   ipcMain.on("hotkey-pause", (_, on) => { if (on) globalShortcut.unregisterAll(); else registerHotkey(); });
-  ipcMain.on("update-check", checkUpdates);
+  ipcMain.on("update-check", () => checkUpdates());
   ipcMain.on("update-download", downloadUpdate);
   ipcMain.on("open-repo", () => shell.openExternal(`https://github.com/${REPO}`));
   ipcMain.on("open-link", (_, url) => { if (/^https:\/\/[\w.-]+(\/[\w./-]*)?$/.test(url)) shell.openExternal(url); });
