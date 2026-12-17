@@ -40,7 +40,8 @@ user32.GetWindowLongW.restype = ctypes.c_long
 # Names match Electron accelerators (and settings.js keyName), so main.js can hand keyboard ones to globalShortcut.
 NAMES = {0x20: "Space", 0x25: "Left", 0x26: "Up", 0x27: "Right", 0x28: "Down", 0x24: "Home", 0x23: "End", 0x21: "PageUp",
          0x22: "PageDown", 0x2D: "Insert", 0x2E: "Delete", 0xC0: "`", 0xBD: "-", 0xBB: "=", 0xDB: "[", 0xDD: "]", 0xBA: ";",
-         0xDE: "'", 0xBC: ",", 0xBE: ".", 0xBF: "/", 0xDC: "\\", 0x1B: "Escape"}
+         0xDE: "'", 0xBC: ",", 0xBE: ".", 0xBF: "/", 0xDC: "\\", 0x1B: "Escape", 0x14: "Capslock", 0x91: "Scrolllock",
+         0x2C: "PrintScreen"}
 NAMES.update({c: chr(c) for c in range(0x41, 0x5B)})
 NAMES.update({c: chr(c) for c in range(0x30, 0x3A)})
 NAMES.update({0x70 + i: f"F{i + 1}" for i in range(24)})
@@ -127,7 +128,9 @@ def handlers(cfg, in_game=fullscreen, grant=lambda: None):
                 for name, (want, vk) in keys.items():
                     if k.vk != vk:
                         continue
-                    if wparam in KEY_DOWN and (name in down or sorted(mods) == want):
+                    # push to talk also works while other keys are held (Shift to walk, Ctrl to crouch); shortcuts match exactly
+                    match = set(want) <= set(mods) if name == "ptt" else sorted(mods) == want
+                    if wparam in KEY_DOWN and (name in down or match):
                         if name not in down:  # key repeat while held: swallow quietly
                             if in_game():
                                 break  # the game gets it, and its release

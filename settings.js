@@ -39,7 +39,7 @@ document.body.onclick = (e) => { if (e.target.dataset.url) widget.do("open-link"
 // ---- shortcut pickers: press the keys (or a mouse side button), we turn them into an Electron accelerator ----
 // Two pickers: "hotkey" (opens the input bar) and "ptt" (push to talk). While one listens, the main process catches keys
 // before Windows does (keys.py) and sends them as "recorded"; the keydown/mousedown handlers below are the fallback.
-const label = (accel) => ({ Mouse4: "Mouse back button", Mouse5: "Mouse forward button" })[accel] || accel.replace(/Control/g, "Ctrl").replace(/Super/g, "Win");
+const label = (accel) => ({ Mouse4: "Mouse back button", Mouse5: "Mouse forward button" })[accel] || accel.replace("Capslock", "Caps Lock").replace("Scrolllock", "Scroll Lock").replace("PrintScreen", "Print Screen").replace(/Control/g, "Ctrl").replace(/Super/g, "Win");
 const HINT = { hotkey: "Opens Lucy's input bar so you can type to her, from any app.", ptt: "Hold a key or a mouse side button to talk, let go to send." };
 let recording = null, current = { hotkey: "", ptt: "" }, errors = { hotkey: "", ptt: "" };
 function showPicker(which) {
@@ -60,12 +60,14 @@ function record(which) {
 $("hotkey-change").onclick = () => record(recording === "hotkey" ? null : "hotkey");
 $("ptt-change").onclick = () => record(recording === "ptt" ? null : "ptt");
 $("ptt-off").onclick = () => set({ ptt: "" });
+// Keys that never type text work on their own: F1-F24, Insert, Caps Lock, Scroll Lock, Print Screen.
+const ALONE = /^(F\d{1,2}|Insert|Capslock|Scrolllock|PrintScreen)$/;
 function pick(keys) { // a full shortcut was pressed while a picker listens
   if (!recording) return;
   if (keys === "Escape") return record(null);
   const parts = keys.split("+"), key = parts.pop(), mods = parts;
-  if (!/^Mouse/.test(key) && (!mods.length || (mods.length === 1 && mods[0] === "Shift" && !/^F\d/.test(key)))) {
-    errors[recording] = "Use Ctrl, Alt or Win with a key, or a mouse side button, so it doesn't get in the way of typing.";
+  if (!/^Mouse/.test(key) && !ALONE.test(key) && (!mods.length || (mods.length === 1 && mods[0] === "Shift"))) {
+    errors[recording] = "Use Ctrl, Alt or Win with a key, a key like Insert or F8 on its own, or a mouse side button, so it doesn't get in the way of typing.";
     return showPicker(recording);
   }
   const which = recording;
@@ -78,7 +80,7 @@ function keyName(e) {
   if (/^Digit\d$/.test(e.code)) return e.code.slice(5);
   if (/^F\d{1,2}$/.test(e.code)) return e.code;
   return { Space: "Space", ArrowUp: "Up", ArrowDown: "Down", ArrowLeft: "Left", ArrowRight: "Right", Home: "Home", End: "End",
-    PageUp: "PageUp", PageDown: "PageDown", Insert: "Insert", Delete: "Delete", Backquote: "`", Minus: "-", Equal: "=",
+    PageUp: "PageUp", PageDown: "PageDown", Insert: "Insert", CapsLock: "Capslock", ScrollLock: "Scrolllock", PrintScreen: "PrintScreen", Delete: "Delete", Backquote: "`", Minus: "-", Equal: "=",
     BracketLeft: "[", BracketRight: "]", Semicolon: ";", Quote: "'", Comma: ",", Period: ".", Slash: "/", Backslash: "\\" }[e.code];
 }
 addEventListener("keydown", (e) => {
