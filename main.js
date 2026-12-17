@@ -433,7 +433,13 @@ async function downloadUpdate() {
 
 // ---- window ----
 
-app.setAppUserModelId("com.martintenovski.lucy");
+// Notification clicks go to whichever program Windows has registered for this ID. A development run gets its
+// own ID, so its "Electron" Start menu shortcut can never catch the installed Lucy's clicks, and the installed
+// Lucy keeps one fixed activator ID instead of Electron's random one.
+if (app.isPackaged) {
+  app.setAppUserModelId("com.martintenovski.lucy");
+  app.setToastActivatorCLSID("{1A208183-4FB3-4AAD-8F8A-1758856CD998}");
+} else app.setAppUserModelId("com.martintenovski.lucy.dev");
 // Windows starts her with --autostart. If she was hidden when the PC went off, she comes back hidden (tray only).
 const LOGIN = { args: ["--autostart"] };
 const startHidden = process.argv.includes("--autostart") && !!settings.hidden;
