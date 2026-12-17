@@ -1,9 +1,12 @@
 {
   "name": "lucy-widget",
   "productName": "Lucy",
-  "version": "0.7.9",
+  "version": "0.7.10",
   "description": "A voice-controlled desktop buddy that uses your own Claude subscription and Cua Driver",
-  "author": { "name": "Bearacle LLC", "url": "https://bearacle.com" },
+  "author": {
+    "name": "Bearacle LLC",
+    "url": "https://bearacle.com"
+  },
   "private": true,
   "main": "main.js",
   "scripts": {
@@ -19,9 +22,36 @@
     "productName": "Lucy",
     "copyright": "Copyright © 2026 Martin Tenovski, Bearacle LLC",
     "asar": false,
-    "files": ["main.js", "cua-filter.js", "preload.js", "renderer.js", "index.html", "setup.html", "setup.js", "settings.html", "settings.js", "fluent.css", "setup-speech.ps1", "listen.py",
-      "keys.py", "lucy.ico", "icon.png", "make-icon.html", "character/**"],
-    "win": { "target": "nsis", "icon": "lucy.ico" },
-    "nsis": { "oneClick": true, "perMachine": false, "createDesktopShortcut": true, "shortcutName": "Lucy", "runAfterFinish": true, "artifactName": "Lucy-Setup-${version}.exe" }
+    "files": [
+      "main.js",
+      "cua-filter.js",
+      "preload.js",
+      "renderer.js",
+      "index.html",
+      "setup.html",
+      "setup.js",
+      "settings.html",
+      "settings.js",
+      "fluent.css",
+      "setup-speech.ps1",
+      "listen.py",
+      "keys.py",
+      "lucy.ico",
+      "icon.png",
+      "make-icon.html",
+      "character/**"
+    ],
+    "win": {
+      "target": "nsis",
+      "icon": "lucy.ico"
+    },
+    "nsis": {
+      "oneClick": true,
+      "perMachine": false,
+      "createDesktopShortcut": true,
+      "shortcutName": "Lucy",
+      "runAfterFinish": true,
+      "artifactName": "Lucy-Setup-${version}.exe"
+    }
   }
 }
