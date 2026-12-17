@@ -4,7 +4,7 @@ const frame = $("lucy"), hit = $("hit"), text = $("text"), cmd = $("cmd"), card 
 const lucy = () => frame.contentWindow?.lucy;
 
 const QUIET_AFTER = 900, CARD_MS = 7000;
-let mic = "off", busy = false, task = "", doing = "", flash = null, flashTimer = 0, cardTimer = 0;
+let mic = "off", ptt = false, busy = false, task = "", doing = "", flash = null, flashTimer = 0, cardTimer = 0;
 let lastLoud = 0, holdUntil = 0, answered = false, anim = "";
 
 // hold: how long the listening looks must leave this animation alone
@@ -48,9 +48,11 @@ function render() {
   text.textContent = busy ? doing : mic === "loading" ? STARTING[Math.min(STARTING.length - 1, Math.floor((Date.now() - loadingSince) / 900))] : mic === "on" ? "Listening…" : mic === "ready" ? "Hold to talk" : "Start talking with Lucy →"; // ready: push to talk, waiting for the key
   stopButton.disabled = !busy;
   $("pill").classList.toggle("short", mic !== "off" && !busy);
-  micButton.classList.toggle("on", mic === "on" || mic === "loading");          // inverted colors while the mic is on
-  micButton.classList.toggle("loading", mic === "loading");
-  micButton.title = mic === "on" || mic === "loading" ? "Turn the mic off" : "Turn the mic on";
+  // Push to talk loaded: the button doesn't light up (holding the key is what listens) and offers listening all the time.
+  micButton.classList.toggle("on", !ptt && (mic === "on" || mic === "loading")); // inverted colors while the mic is on
+  micButton.classList.toggle("loading", !ptt && mic === "loading");
+  micButton.classList.toggle("ptt", ptt);
+  micButton.title = ptt ? "Listen all the time (push to talk is on)" : mic === "on" || mic === "loading" ? "Turn the mic off" : "Turn the mic on";
 }
 
 function flashMood(mood, ms) {
@@ -98,7 +100,7 @@ widget.on((m) => {
     return render();
   }
   if (m.type === "mic") {
-    mic = m.state; flash = null;
+    mic = m.state; ptt = !!m.ptt; flash = null;
     if (m.state === "loading") { loadingSince = Date.now(); play("show", 1800); cmd.value = ""; typing(false); cmd.blur(); } // eyes wide, then a happy hop; voice replaces a half-typed message
     if (m.state === "off") play("act:smile", 1500);
   }
@@ -112,6 +114,7 @@ widget.on((m) => {
   if (m.type === "done") { busy = false; if (answered && flash !== "needs") play("done"); else play(""); }
   if (m.type === "error") { busy = false; play(""); flashMood("failed", 4000); showCard(m.text); }
   if (m.type === "stopped") { busy = false; hideCard(); play("rx:flinch@1"); }
+  if (m.type === "type") { if (cmd.hidden || closing) typing(true); else away(); } // the typing shortcut; again closes it
   if (m.type === "side") { document.body.classList.toggle("up", m.up); if (m.up) $("above").append(card); else $("pill").after(card); } // low on the screen: the card opens above her
   render();
 });
@@ -200,14 +203,15 @@ function typing(on) {
     text.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 160 });
   };
 }
+function away() { typing(false); widget.do("away"); } // done typing: the app you were in gets the keyboard back
 micButton.onmousedown = (e) => e.preventDefault(); // don't take focus from the input
 micButton.onclick = () => widget.do("mic");
 text.onclick = () => typing(true); // the pill's text is the input field
 cmd.onpointerdown = () => { if (closing) typing(true); }; // caught it while it was closing
 cmd.onblur = () => { if (!cmd.value.trim()) typing(false); }; // clicked away without typing
 cmd.onkeydown = (e) => {
-  if (e.key === "Escape") typing(false);
-  if (e.key === "Enter" && cmd.value.trim()) { widget.do("send", cmd.value.trim()); cmd.value = ""; typing(false); }
+  if (e.key === "Escape") away();
+  if (e.key === "Enter" && cmd.value.trim()) { widget.do("send", cmd.value.trim()); cmd.value = ""; away(); }
 };
 
 // Now and then an idle Lucy does something (her embed mode leaves that to the host).

@@ -198,6 +198,8 @@ const stillHere = () => { clearTimeout(micIdle); if (ears) micIdle = setTimeout(
 // The engine runs in one of two ways: "listen" (always on) or "ptt" (push to talk: it only hears while the key is held,
 // and stays loaded between presses so talking starts at once). pttHeld is the push-to-talk key's state.
 let earsMode = "listen", pttHeld = false, earsReady = false;
+// ptt tells the mic button that push to talk is loaded (its click then means "listen all the time")
+const micState = (state) => ui("mic", { state, ptt: !!ears && earsMode === "ptt" });
 const tell = (command) => { if (ears) ears.stdin.write(command + "\n"); };
 
 function stopMic() {
@@ -206,7 +208,7 @@ function stopMic() {
   pttHeld = false;
   clearTimeout(micIdle);
   endPython(child); // or the mic stays on
-  ui("mic", { state: "off" });
+  micState("off");
 }
 // The venv's python.exe is a launcher that starts the real Python as its child: end both.
 const endPython = (child) => { if (child?.pid) spawn("taskkill", ["/pid", String(child.pid), "/T", "/F"], { windowsHide: true }).on("error", () => child.kill()); };
@@ -214,7 +216,7 @@ const endPython = (child) => { if (child?.pid) spawn("taskkill", ["/pid", String
 function toggleMic() {
   if (ears && earsMode === "ptt" && !pttHeld) { // loaded for push to talk: just switch to always on
     earsMode = "listen"; tell("listen");
-    if (earsReady) { stillHere(); ui("mic", { state: "on" }); }
+    if (earsReady) { stillHere(); micState("on"); }
     return;
   }
   if (ears) return stopMic();
@@ -228,8 +230,8 @@ function pushToTalk(down) {
   if (!ears) { if (down) startEars("ptt"); return; }
   if (!earsReady) return; // still loading: READY looks at pttHeld
   stillHere();
-  if (down) { tell("hold"); ui("mic", { state: "on" }); }
-  else { tell("release"); ui("mic", { state: "ready" }); }
+  if (down) { tell("hold"); micState("on"); }
+  else { tell("release"); micState("ready"); }
 }
 
 function startEars(mode) {
@@ -237,15 +239,15 @@ function startEars(mode) {
   earsMode = mode; earsReady = false;
   const child = start(PYTHON, ["-u", path.join(__dirname, "listen.py"), String(process.pid), mode === "ptt" ? "hold" : "listen"]);
   ears = child;
-  ui("mic", { state: "loading" });
+  micState("loading");
   readline.createInterface({ input: child.stdout }).on("line", (text) => {
     if (child !== ears) return;
     if (text.startsWith("@")) return ui("level", { value: Number(text.slice(1)) });
     if (text === "READY") {
       earsReady = true;
       stillHere();
-      if (earsMode === "ptt" && !pttHeld) { tell("release"); return ui("mic", { state: "ready" }); } // let go while it loaded
-      return ui("mic", { state: "on" });
+      if (earsMode === "ptt" && !pttHeld) { tell("release"); return micState("ready"); } // let go while it loaded
+      return micState("on");
     }
     if (text.startsWith("ERR:")) return ui("error", { text });
     stillHere(); // she heard words, even ones not meant for her
@@ -391,30 +393,32 @@ async function applyIcon() {
   sendIcon(setupWin); sendIcon(settingsWin);
 }
 
-// ---- shortcuts: mic on/off (the user's choice, else the first free default) and push to talk ----
-// Keyboard on/off shortcuts go through Electron. Mouse side buttons (Mouse4 = back, Mouse5 = forward), push to talk
-// (which needs to know when the key is let go) and recording a new shortcut go through keys.py.
-const DEFAULT_KEYS = ["Control+Alt+M", "Control+Alt+J"];
+// ---- shortcuts: typing (opens the input bar; the user's choice, else the first free default) and push to talk ----
+// With the speech engine installed, keys.py catches them all before Windows does: it lets them through to fullscreen
+// games, knows when a push-to-talk key is let go and catches mouse side buttons (Mouse4 = back, Mouse5 = forward).
+// Without it, a keyboard typing shortcut goes through Electron.
+const DEFAULT_KEYS = ["Alt+Space", "Control+Alt+Space"];
+const hooked = () => fs.existsSync(PYTHON);
 const isMouse = (keys) => /^Mouse[45]$/.test(keys);
 const keyLabel = (keys) => ({ Mouse4: "Mouse back button", Mouse5: "Mouse forward button" })[keys] || keys.replace(/Control/g, "Ctrl").replace(/Super/g, "Win");
-let pttError = "", keysProc = null;
+let pttError = "", keysProc = null, keysRestarts = 0;
 function tryKeys(list) {
   globalShortcut.unregisterAll();
   for (const keys of list) {
-    if (isMouse(keys)) return (hotkey = keys);
-    try { if (globalShortcut.register(keys, wake)) return (hotkey = keys); } catch {}
+    if (isMouse(keys) || hooked()) return (hotkey = keys);
+    try { if (globalShortcut.register(keys, typeNow)) return (hotkey = keys); } catch {}
   }
   return (hotkey = "");
 }
 const registerHotkey = () => { tryKeys(settings.hotkey ? [settings.hotkey, ...DEFAULT_KEYS] : DEFAULT_KEYS); startKeys(); };
 function changeHotkey(keys) {
-  if (keys === settings.ptt) { hotkeyError = `${keyLabel(keys)} is already your push-to-talk shortcut.`; return registerHotkey(); }
+  if (keys === settings.ptt) { hotkeyError = `${keyLabel(keys)} is already your push-to-talk key.`; return registerHotkey(); }
   if (tryKeys([keys])) { save({ hotkey: keys }); hotkeyError = ""; }
   else hotkeyError = `${keyLabel(keys)} is taken by another app. Try another.`;
   registerHotkey();
 }
 function changePtt(keys) {
-  if (keys && keys === hotkey) pttError = `${keyLabel(keys)} is already your mic on/off shortcut.`;
+  if (keys && keys === hotkey) pttError = `${keyLabel(keys)} is already your typing shortcut.`;
   else { save({ ptt: keys }); pttError = ""; }
   registerHotkey();
 }
@@ -423,17 +427,21 @@ function changePtt(keys) {
 function startKeys(record = false) {
   endPython(keysProc);
   keysProc = null;
-  const binds = record ? {} : { ...(isMouse(hotkey) && { toggle: hotkey }), ...(settings.ptt && { ptt: settings.ptt }) };
+  const binds = record ? {} : { ...(hotkey && (isMouse(hotkey) || hooked()) && { type: hotkey }), ...(settings.ptt && { ptt: settings.ptt }) };
   if ((!record && !Object.keys(binds).length) || !fs.existsSync(PYTHON)) return;
   const child = (keysProc = start(PYTHON, ["-u", path.join(__dirname, "keys.py"), String(process.pid), JSON.stringify({ binds, record })]));
   readline.createInterface({ input: child.stdout }).on("line", (line) => {
     if (child !== keysProc) return;
     const [kind, name] = line.split(" ");
     if (kind === "rec") return toSettings("recorded", { keys: line.slice(4) });
-    if (name === "toggle" && kind === "down") wake();
-    if (name === "ptt") { if (kind === "down") show(); pushToTalk(kind === "down"); }
+    if (name === "type" && kind === "down") typeNow();
+    if (name === "ptt") { if (kind === "down") appear(); pushToTalk(kind === "down"); }
   });
-  child.on("exit", () => { if (child === keysProc) keysProc = null; });
+  child.on("exit", () => { // it never ends by itself: start it again, a few times at most
+    if (child !== keysProc) return;
+    keysProc = null;
+    if (!quitting && keysRestarts++ < 5) setTimeout(() => { if (!keysProc) startKeys(); }, 2000);
+  });
 }
 
 async function sendSettings() {
@@ -530,7 +538,9 @@ const LOGIN = { args: ["--autostart"] };
 const startHidden = process.argv.includes("--autostart") && !!settings.hidden;
 const show = () => { win.show(); win.setSkipTaskbar(true); win.moveTop(); if (settings.hidden) save({ hidden: false }); };
 const hide = () => { win.hide(); save({ hidden: true }); };
-const wake = () => { show(); toggleMic(); }; // shows her and turns the mic on or off
+const appear = () => { if (!win.isVisible()) { win.showInactive(); win.setSkipTaskbar(true); } if (settings.hidden) save({ hidden: false }); }; // without taking the focus
+// The typing shortcut: the input bar opens with the cursor in it. Pressed again while typing, it closes.
+const typeNow = () => { show(); win.focus(); win.webContents.focus(); ui("type"); };
 
 if (!app.requestSingleInstanceLock()) app.quit();
 else app.whenReady().then(() => {
@@ -584,7 +594,8 @@ else app.whenReady().then(() => {
   const menu = (extra = []) => Menu.buildFromTemplate([
     ...(ready ? [{ label: `Update to ${ready}…`, click: () => openSettings(true) }, { type: "separator" }] : []),
     ...extra,
-    { label: `Mic on/off${hotkey ? `  (${keyLabel(hotkey)})` : ""}`, click: wake },
+    { label: `Type to Lucy${hotkey ? `  (${keyLabel(hotkey)})` : ""}`, click: typeNow },
+    { label: "Mic on/off", click: () => { show(); toggleMic(); } },
     { label: "Model", submenu: MODELS.map(([id, label]) => ({ label, type: "radio", checked: settings.model === id, click: () => choose({ model: id }) })) },
     { label: "Effort", submenu: EFFORTS.map(([id, label]) => ({ label, type: "radio", checked: settings.effort === id, click: () => choose({ effort: id }) })) },
     { type: "separator" },
@@ -602,6 +613,7 @@ else app.whenReady().then(() => {
   ipcMain.on("mic", toggleMic);
   ipcMain.on("send", (_, text) => send(text));
   ipcMain.on("stop", stop);
+  ipcMain.on("away", () => win.blur()); // done typing: back to the app that was in front
   // Dragging follows the cursor from where she was picked up; place() keeps her on screen and picks the card's side.
   ipcMain.on("grab", () => { const c = screen.getCursorScreenPoint(), [x, y] = win.getPosition(); grab = { dx: c.x - x, dy: c.y - y }; });
   ipcMain.on("drag", () => { if (grab) { const c = screen.getCursorScreenPoint(); place(c.x - grab.dx, c.y - grab.dy); } });

@@ -36,10 +36,10 @@ $("close").onclick = () => window.close();
 document.body.onclick = (e) => { if (e.target.dataset.url) widget.do("open-link", e.target.dataset.url); };
 
 // ---- shortcut pickers: press the keys (or a mouse side button), we turn them into an Electron accelerator ----
-// Two pickers: "hotkey" (mic on/off) and "ptt" (push to talk). While one listens, the main process catches keys
+// Two pickers: "hotkey" (opens the input bar) and "ptt" (push to talk). While one listens, the main process catches keys
 // before Windows does (keys.py) and sends them as "recorded"; the keydown/mousedown handlers below are the fallback.
 const label = (accel) => ({ Mouse4: "Mouse back button", Mouse5: "Mouse forward button" })[accel] || accel.replace(/Control/g, "Ctrl").replace(/Super/g, "Win");
-const HINT = { hotkey: "Turns the mic on or off, from any app.", ptt: "Hold a key or a mouse side button to talk, let go to send." };
+const HINT = { hotkey: "Opens Lucy's input bar so you can type to her, from any app.", ptt: "Hold a key or a mouse side button to talk, let go to send." };
 let recording = null, current = { hotkey: "", ptt: "" }, errors = { hotkey: "", ptt: "" };
 function showPicker(which) {
   const on = recording === which;
