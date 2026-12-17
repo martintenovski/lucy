@@ -5,7 +5,7 @@ She answers in text, never out loud.
 
 - **Hearing:** speech is turned into text on your own PC with [faster-whisper](https://github.com/SYSTRAN/faster-whisper). Your voice never leaves your computer.
 - **Thinking:** [Claude Code](https://code.claude.com), signed in with **your own** Claude Pro or Max plan.
-- **Doing:** [Cua Driver](https://cua.ai) moves an agent cursor (in Lucy's amber) and acts on your apps.
+- **Doing:** [Cua Driver](https://cua.ai) moves an agent cursor in Lucy's color (the nearest of Cua's nine cursor colors) and acts on your apps.
 
 ## Install
 
@@ -25,6 +25,7 @@ You need a Claude Pro or Max plan (the free plan doesn't include Claude Code).
 - **Talk** and she does it while you keep talking. Say **"stop"** to cancel the current task, or **"stop listening"**.
 - **Start talking with Lucy →**: click the bar's text to type a command instead.
 - **Drag** her anywhere. **Right-click** her (or the tray icon) for **Model**, **Effort**, **Settings…**, **Hide Lucy** and **Quit Lucy**.
+  If she's hidden when the PC shuts down, she starts with Windows hidden too (tray icon only). Click the tray icon to bring her back.
 - **Settings** has the model and effort, Lucy's color, a glass or solid input bar in light or dark mode, **Start with Windows**, your own mic shortcut, the setup status and **Check for updates**.
 - **Ctrl+Alt+M** (or Ctrl+Alt+J if that's taken) turns the mic on or off from anywhere. Pick your own in Settings.
 

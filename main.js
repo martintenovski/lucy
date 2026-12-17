@@ -36,12 +36,30 @@ function save(change) {
 const BLOCKED = ["kill_app", "run_steps", "run_script", "replay_trajectory", "page", "browser_prepare", "browser_download",
   "browser_set_input_files", "install_extension", "install_ffmpeg", "set_config", "start_recording"];
 
-const PROMPT = "You control this Windows PC for the user through the cua tools. " +
+// Cua colors a named session's cursor from its own 9-color palette: a name ending in -N gets color N.
+// Lucy takes the one nearest her own color's hue, so the arrow matches her. Gray, cream and ink have no match: honey.
+const CURSOR_FILLS = [[178, 132, 255], [247, 132, 170], [96, 218, 174], [244, 178, 66], [76, 204, 224], [221, 113, 236], [232, 82, 98], [184, 220, 54], [80, 126, 236]];
+function hue([r, g, b]) {
+  const max = Math.max(r, g, b), d = max - Math.min(r, g, b);
+  if (!d) return 0;
+  const h = max === r ? (g - b) / d : max === g ? 2 + (b - r) / d : 4 + (r - g) / d;
+  return (h * 60 + 360) % 360;
+}
+function cursorSession(color = settings.color) {
+  const rgb = [1, 3, 5].map((i) => parseInt(color.slice(i, i + 2), 16));
+  if (Math.max(...rgb) - Math.min(...rgb) < 40) return "lucy-4";
+  const gap = (fill) => { const d = Math.abs(hue(fill) - hue(rgb)); return Math.min(d, 360 - d); };
+  let best = 0;
+  CURSOR_FILLS.forEach((fill, i) => { if (gap(fill) < gap(CURSOR_FILLS[best])) best = i; });
+  return "lucy-" + (best + 1);
+}
+
+const prompt = () => "You control this Windows PC for the user through the cua tools. " +
   "Commands are live speech transcripts, one phrase at a time, and more can arrive while you are still working: treat them as additions or corrections. " +
   "A sentence may arrive split in pieces, and words may be mis-transcribed, so infer the likely intent; ask a short question if unsure. " +
   "The microphone stays on, so if a phrase is clearly talk with another person and not a command, reply with just … and do nothing. " +
   "Act immediately and do not narrate. Reply with one short sentence of plain text, no Markdown." +
-  "Pass session 'honey-4' on every cua call that accepts it, and before your first action call set_agent_cursor_motion with glide_duration_ms 600. " +
+  `Pass session '${cursorSession()}' on every cua call that accepts it, and before your first action call start_session and then set_agent_cursor_motion with glide_duration_ms 600. ` +
   "Prefer get_window_state with a query and act by element_token. Check the result before saying it is done. " +
   "The window titled 'Cua Widget' is your own input box: never act on it, and 'this window' means the topmost other window. " +
   "Before sending, deleting, buying or submitting anything the command did not clearly ask for, say exactly what you would do and wait for a yes. " +
@@ -79,7 +97,7 @@ function startClaude() {
     "--model", settings.model, ...(settings.effort ? ["--effort", settings.effort] : []),
     "--tools", "", "--strict-mcp-config", "--mcp-config", CUA_CONFIG, "--setting-sources", "",
     "--disable-slash-commands", "--no-session-persistence", "--permission-mode", "dontAsk",
-    "--allowedTools", "mcp__cua", "--disallowedTools", ...BLOCKED.map((n) => "mcp__cua__" + n), "--system-prompt", PROMPT]);
+    "--allowedTools", "mcp__cua", "--disallowedTools", ...BLOCKED.map((n) => "mcp__cua__" + n), "--system-prompt", prompt()]);
   claude = child;
   readline.createInterface({ input: child.stdout }).on("line", (line) => {
     if (child !== claude) return;
@@ -321,7 +339,7 @@ async function sendSettings() {
   if (!settingsWin || settingsWin.isDestroyed()) return;
   const setup = await checkSetup();
   settingsWin.webContents.send("ui", { type: "settings", ...settings, models: MODELS, efforts: EFFORTS, colors: COLORS, hotkey, hotkeyError, version: app.getVersion(),
-    packaged: app.isPackaged, startWithWindows: app.getLoginItemSettings().openAtLogin, setupReady: Object.values(setup).every(Boolean) });
+    packaged: app.isPackaged, startWithWindows: app.getLoginItemSettings(LOGIN).openAtLogin, setupReady: Object.values(setup).every(Boolean) });
 }
 
 // Newer = a higher version number on the repo's latest GitHub release. Lucy downloads its installer and runs it quietly.
@@ -377,7 +395,11 @@ async function downloadUpdate() {
 // ---- window ----
 
 app.setAppUserModelId("com.martintenovski.lucy");
-const show = () => { win.show(); win.setSkipTaskbar(true); win.moveTop(); };
+// Windows starts her with --autostart. If she was hidden when the PC went off, she comes back hidden (tray only).
+const LOGIN = { args: ["--autostart"] };
+const startHidden = process.argv.includes("--autostart") && !!settings.hidden;
+const show = () => { win.show(); win.setSkipTaskbar(true); win.moveTop(); if (settings.hidden) save({ hidden: false }); };
+const hide = () => { win.hide(); save({ hidden: true }); };
 const wake = () => { show(); toggleMic(); }; // shows her and turns the mic on or off
 
 if (!app.requestSingleInstanceLock()) app.quit();
@@ -386,13 +408,16 @@ else app.whenReady().then(() => {
   // the installer of the update that just ran is no longer needed
   for (const name of fs.readdirSync(os.tmpdir())) if (/^Lucy-Setup-.*\.exe$/.test(name)) fs.rm(path.join(os.tmpdir(), name), { force: true }, () => {});
   fs.writeFileSync(CUA_CONFIG, JSON.stringify({ mcpServers: { cua: { command: CUA, args: ["mcp"] } } }));
-  if (app.isPackaged && !settings.autostartSet) { app.setLoginItemSettings({ openAtLogin: true }); save({ autostartSet: true }); }
+  if (app.isPackaged && !settings.autostartSet) { app.setLoginItemSettings({ openAtLogin: true, ...LOGIN }); save({ autostartSet: true }); }
+  // Lucy 0.7.1 and older registered no --autostart: rewrite that entry so she can tell a Windows start from a click
+  else if (app.isPackaged && app.getLoginItemSettings().openAtLogin) app.setLoginItemSettings({ openAtLogin: true, ...LOGIN });
+  if (!startHidden && settings.hidden) save({ hidden: false }); // opened by hand: she shows
 
   const area = screen.getPrimaryDisplay().workArea;
   win = new BrowserWindow({
     width: W, height: H, x: Math.round(area.x + (area.width - W) / 2), y: area.y,
     frame: false, transparent: true, resizable: false, maximizable: false, fullscreenable: false, hasShadow: false,
-    alwaysOnTop: true, skipTaskbar: true, minimizable: false, title: "Cua Widget", icon: ICON,
+    alwaysOnTop: true, skipTaskbar: true, minimizable: false, title: "Cua Widget", icon: ICON, show: !startHidden,
     webPreferences: { preload: path.join(__dirname, "preload.js"), backgroundThrottling: false },
   });
   win.setAlwaysOnTop(true, "screen-saver");
@@ -426,7 +451,7 @@ else app.whenReady().then(() => {
     { label: "Effort", submenu: EFFORTS.map(([id, label]) => ({ label, type: "radio", checked: settings.effort === id, click: () => choose({ effort: id }) })) },
     { type: "separator" },
     { label: "Settings…", click: openSettings },
-    { label: "Hide Lucy", click: () => win.hide() },
+    { label: "Hide Lucy", click: hide },
     { label: "Quit Lucy", click: () => app.quit() },
   ]);
   tray = new Tray(ICON);
@@ -453,10 +478,15 @@ else app.whenReady().then(() => {
   ipcMain.on("settings-get", sendSettings);
   ipcMain.on("settings-set", (_, change) => {
     if ("model" in change || "effort" in change) return choose(change); // restarts Claude with the new choice
-    if ("startWithWindows" in change) app.setLoginItemSettings({ openAtLogin: !!change.startWithWindows });
+    if ("startWithWindows" in change) app.setLoginItemSettings({ openAtLogin: !!change.startWithWindows, ...LOGIN });
     else if ("hotkey" in change) changeHotkey(change.hotkey);
     else if (change.color && !/^#[0-9a-f]{6}$/i.test(change.color)) return;
-    else { save(change); sendLook(); if (change.color) applyIcon(); } // color, bar, theme
+    else { // color, bar, theme
+      const cursor = cursorSession();
+      save(change); sendLook();
+      if (change.color) applyIcon();
+      if (cursorSession() !== cursor) { if (busy) restartAfter = true; else restartClaude(); } // the next command gets the new cursor color
+    }
     sendSettings();
   });
   ipcMain.on("hotkey-pause", (_, on) => { if (on) globalShortcut.unregisterAll(); else registerHotkey(); });
