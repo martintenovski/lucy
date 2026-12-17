@@ -24,7 +24,7 @@ const EFFORTS = [["", "Default"], ["low", "Low"], ["medium", "Medium"], ["high",
 // bloub's own palette, with Lucy's honey first
 const COLORS = [["#f5a524", "Honey"], ["#f08a24", "Orange"], ["#e8483f", "Red"], ["#e152b0", "Pink"], ["#8b5cf6", "Purple"], ["#3b93f0", "Blue"],
   ["#2fbfa0", "Teal"], ["#3ecf8e", "Green"], ["#8b5e3c", "Brown"], ["#a3a3a3", "Gray"], ["#f1efe9", "Cream"], ["#0a0a0c", "Ink"]];
-const settings = { model: "sonnet", effort: "", color: "#f5a524", bar: "glass", theme: "dark", hotkey: "", ptt: "", ...(() => { try { return JSON.parse(fs.readFileSync(SETTINGS, "utf8")); } catch { return {}; } })() };
+const settings = { model: "sonnet", effort: "", color: "#f5a524", bar: "glass", theme: "dark", hotkey: "", ptt: "", autoHide: false, ...(() => { try { return JSON.parse(fs.readFileSync(SETTINGS, "utf8")); } catch { return {}; } })() };
 // Saved at once, to a temp file first: a shutdown mid-write can't leave a broken settings.json behind.
 function save(change) {
   Object.assign(settings, change);
@@ -536,9 +536,9 @@ if (app.isPackaged) {
 // Windows starts her with --autostart. If she was hidden when the PC went off, she comes back hidden (tray only).
 const LOGIN = { args: ["--autostart"] };
 const startHidden = process.argv.includes("--autostart") && !!settings.hidden;
-const show = () => { win.show(); win.setSkipTaskbar(true); win.moveTop(); if (settings.hidden) save({ hidden: false }); };
+const show = () => { win.show(); win.setSkipTaskbar(true); win.moveTop(); if (settings.hidden) save({ hidden: false }); ui("untuck"); }; // untuck: auto-hide pops her in
 const hide = () => { win.hide(); save({ hidden: true }); };
-const appear = () => { if (!win.isVisible()) { win.showInactive(); win.setSkipTaskbar(true); } if (settings.hidden) save({ hidden: false }); }; // without taking the focus
+const appear = () => { if (!win.isVisible()) { win.showInactive(); win.setSkipTaskbar(true); } if (settings.hidden) save({ hidden: false }); ui("untuck"); }; // without taking the focus
 // The typing shortcut: the input bar opens with the cursor in it. Pressed again while typing, it closes.
 const typeNow = () => { show(); win.focus(); win.webContents.focus(); ui("type"); };
 
@@ -559,7 +559,7 @@ else app.whenReady().then(() => {
   win = new BrowserWindow({
     width: W, height: H, x: Math.round(area.x + (area.width - W) / 2), y: area.y - TOP,
     frame: false, transparent: true, resizable: false, maximizable: false, fullscreenable: false, hasShadow: false,
-    alwaysOnTop: true, skipTaskbar: true, minimizable: false, title: "Cua Widget", icon: ICON, show: !startHidden,
+    alwaysOnTop: true, skipTaskbar: true, minimizable: false, title: "Cua Widget", icon: ICON, show: !startHidden && !settings.autoHide,
     webPreferences: { preload: path.join(__dirname, "preload.js"), backgroundThrottling: false },
   });
   win.setAlwaysOnTop(true, "screen-saver");
@@ -584,7 +584,7 @@ else app.whenReady().then(() => {
 
   registerHotkey();
   win.webContents.on("did-finish-load", sendLook);
-  win.webContents.on("did-finish-load", () => ui("side", { up }));
+  win.webContents.on("did-finish-load", () => { ui("side", { up }); ui("autohide", { on: settings.autoHide, hidden: !win.isVisible() }); });
 
   // Closing does nothing: she stays on top until "Quit Lucy" (or "Hide Lucy").
   win.on("close", (e) => { if (!quitting) e.preventDefault(); });
@@ -614,6 +614,10 @@ else app.whenReady().then(() => {
   ipcMain.on("send", (_, text) => send(text));
   ipcMain.on("stop", stop);
   ipcMain.on("away", () => win.blur()); // done typing: back to the app that was in front
+  // Auto-hide: the page decides when she's needed and plays the pop-in and pop-out; the window follows.
+  // A "Hide Lucy" from the menu wins over both.
+  ipcMain.on("tuck", () => { if (settings.autoHide && !grab && win.isVisible()) win.hide(); });
+  ipcMain.on("untuck", () => { if (!settings.hidden && !win.isVisible()) { win.showInactive(); win.setSkipTaskbar(true); } });
   // Dragging follows the cursor from where she was picked up; place() keeps her on screen and picks the card's side.
   ipcMain.on("grab", () => { const c = screen.getCursorScreenPoint(), [x, y] = win.getPosition(); grab = { dx: c.x - x, dy: c.y - y }; });
   ipcMain.on("drag", () => { if (grab) { const c = screen.getCursorScreenPoint(); place(c.x - grab.dx, c.y - grab.dy); } });
@@ -634,6 +638,7 @@ else app.whenReady().then(() => {
     if ("startWithWindows" in change) app.setLoginItemSettings({ openAtLogin: !!change.startWithWindows, ...LOGIN });
     else if ("hotkey" in change) changeHotkey(change.hotkey);
     else if ("ptt" in change) changePtt(change.ptt);
+    else if ("autoHide" in change) { save({ autoHide: !!change.autoHide }); ui("autohide", { on: settings.autoHide }); }
     else if (change.color && !/^#[0-9a-f]{6}$/i.test(change.color)) return;
     else { // color, bar, theme
       const cursor = cursorSession();

@@ -8,6 +8,7 @@ $("effort").onchange = () => set({ effort: $("effort").value });
 $("bar").onchange = () => set({ bar: $("bar").value });
 $("theme").onchange = () => set({ theme: $("theme").value });
 $("autostart").onchange = () => set({ startWithWindows: $("autostart").checked });
+$("autohide").onchange = () => set({ autoHide: $("autohide").checked });
 // ---- color picker: bloub's palette plus any custom color ----
 let palette = [];
 const ink = (hex) => { const n = parseInt(hex.slice(1), 16); return ((n >> 16) * 299 + ((n >> 8) & 255) * 587 + (n & 255) * 114) / 1000 > 150 ? "#1a1205" : "#fff"; };
@@ -110,6 +111,8 @@ widget.on((m) => {
     showColor(m.color);
     $("autostart").checked = m.startWithWindows;
     $("autostart-label").textContent = m.startWithWindows ? "On" : "Off";
+    $("autohide").checked = m.autoHide;
+    $("autohide-label").textContent = m.autoHide ? "On" : "Off";
     $("autostart-card").hidden = !m.packaged; // only an installed Lucy can start with Windows
     $("version").textContent = `Version ${m.version}`;
     $("copyright").textContent = `© ${new Date().getFullYear()} Martin Tenovski`;

@@ -7,7 +7,8 @@
   html, body { margin: 0; background: transparent; overflow: hidden; user-select: none; }
   body { display: flex; flex-direction: column; align-items: center; font: 13px "Segoe UI Variable Text", "Segoe UI", system-ui, sans-serif; color: #f2f3f7; }
 
-  #stage { position: relative; width: 220px; height: 118px; flex: none; }
+  #stage { position: relative; width: 220px; height: 118px; flex: none; transform-origin: 50% 80%; }
+  .tucked #stage, .tucked #pill { opacity: 0; pointer-events: none; } /* auto-hide: popped out */
   /* her own page, untouched; the pointer goes to #hit instead */
   #lucy { position: absolute; left: 0; top: -24px; width: 220px; height: 170px; border: 0; background: transparent; pointer-events: none; color-scheme: normal; transform-origin: 50% 62%; }
   #hit { position: absolute; left: 50%; top: 50%; width: 96px; height: 96px; margin: -48px 0 0 -48px; border-radius: 50%; cursor: pointer; }

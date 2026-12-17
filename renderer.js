@@ -52,6 +52,7 @@ function render() {
   micButton.classList.toggle("on", !ptt && (mic === "on" || mic === "loading")); // inverted colors while the mic is on
   micButton.classList.toggle("loading", !ptt && mic === "loading");
   micButton.classList.toggle("ptt", ptt);
+  checkTuck();
   micButton.title = ptt ? "Listen all the time (push to talk is on)" : mic === "on" || mic === "loading" ? "Turn the mic off" : "Turn the mic on";
 }
 
@@ -115,6 +116,8 @@ widget.on((m) => {
   if (m.type === "error") { busy = false; play(""); flashMood("failed", 4000); showCard(m.text); }
   if (m.type === "stopped") { busy = false; hideCard(); play("rx:flinch@1"); }
   if (m.type === "type") { if (cmd.hidden || closing) typing(true); else away(); } // the typing shortcut; again closes it
+  if (m.type === "autohide") { autoHide = m.on; if (m.on && m.hidden && !tucked) { tucked = true; document.body.classList.add("tucked"); } } // starts hidden
+  if (m.type === "untuck") lingerUntil = Date.now() + LINGER; // called from the shortcut, push to talk or the tray
   if (m.type === "side") { document.body.classList.toggle("up", m.up); if (m.up) $("above").append(card); else $("pill").after(card); } // low on the screen: the card opens above her
   render();
 });
@@ -180,7 +183,7 @@ addEventListener("mouseup", () => {
   if (drag && !drag.moved && !busy && mic !== "on") petLucy(); // the mic is its own button
   drag = null;
 });
-addEventListener("contextmenu", (e) => { e.preventDefault(); widget.do("menu"); });
+addEventListener("contextmenu", (e) => { e.preventDefault(); lingerUntil = Date.now() + 8000; widget.do("menu"); });
 
 stopButton.onclick = () => widget.do("stop");
 $("dismiss").onclick = hideCard;
@@ -213,6 +216,48 @@ cmd.onkeydown = (e) => {
   if (e.key === "Escape") away();
   if (e.key === "Enter" && cmd.value.trim()) { widget.do("send", cmd.value.trim()); cmd.value = ""; away(); }
 };
+
+// ---- auto-hide ----
+// She is needed while you type, she works, her message shows, the mic hears you (or the push-to-talk key is held),
+// and while the mouse is on her. A little after none of that is true she pops out, and pops back in when it is.
+let autoHide = false, tucked = false, tuckTimer = 0, lingerUntil = 0, tucking = [];
+const TUCK_AFTER = 1500, LINGER = 3000;
+const needed = () => !cmd.hidden || busy || card.classList.contains("open") || mic === "loading" ||
+  (mic === "on" && (ptt || Date.now() - lastLoud < QUIET_AFTER)) || !!drag || hovering || Date.now() < lingerUntil ||
+  !!document.querySelector("#pill:hover, #card:hover");
+function checkTuck() {
+  if (!autoHide || needed()) { clearTimeout(tuckTimer); tuckTimer = 0; if (tucked) untuck(); return; }
+  if (!tucked && !tuckTimer) tuckTimer = setTimeout(() => { tuckTimer = 0; if (autoHide && !needed()) tuck(); }, TUCK_AFTER);
+}
+setInterval(checkTuck, 300);
+// Out: a little squash, then she shrinks down into the bar and the bar folds away. In: the bar pops open, she springs up.
+const SMALL_STAGE = "translateY(26px) scale(.15)", SMALL_PILL = "scale(.2, .5)";
+function tuck() {
+  tucked = true;
+  tucking = [
+    $("stage").animate([{ transform: "none", opacity: 1 }, { transform: "translateY(-6px) scale(1.06, .94)", opacity: 1, offset: .3 }, { transform: SMALL_STAGE, opacity: 0 }],
+      { duration: 440, easing: "ease-in", fill: "forwards" }),
+    $("pill").animate([{ transform: "none", opacity: 1 }, { transform: "scale(1.04, 1.08)", opacity: 1, offset: .25 }, { transform: SMALL_PILL, opacity: 0 }],
+      { duration: 360, delay: 120, easing: "ease-in", fill: "forwards" }),
+  ];
+  tucking[1].onfinish = () => {
+    if (!tucked) return;
+    document.body.classList.add("tucked");
+    tucking.forEach((a) => a.cancel()); tucking = [];
+    widget.do("tuck");
+  };
+}
+function untuck() {
+  tucked = false;
+  tucking.forEach((a) => a.cancel()); tucking = [];
+  document.body.classList.remove("tucked");
+  widget.do("untuck");
+  $("pill").animate([{ transform: SMALL_PILL, opacity: 0 }, { transform: "scale(1.05, .95)", opacity: 1, offset: .55 }, { transform: "scale(.98, 1.02)", opacity: 1, offset: .8 }, { transform: "none", opacity: 1 }],
+    { duration: 460, easing: "ease-out" });
+  $("stage").animate([{ transform: SMALL_STAGE, opacity: 0 }, { transform: "translateY(-10px) scale(1.07, .95)", opacity: 1, offset: .5 }, { transform: "translateY(2px) scale(.97, 1.03)", opacity: 1, offset: .75 }, { transform: "none", opacity: 1 }],
+    { duration: 620, delay: 90, easing: "ease-out", fill: "backwards" });
+  if (!busy && mic === "off" && Date.now() >= holdUntil) play("show", 1400); // eyes wide, a happy hop
+}
 
 // Now and then an idle Lucy does something (her embed mode leaves that to the host).
 const IDLE = ["act:wink", "act:smirk", "act:take", "act:smile", "act:hum"];
