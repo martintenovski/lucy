@@ -71,10 +71,10 @@ function hideCard() { clearTimeout(cardTimer); card.classList.remove("open"); }
 const DOING = { get_window_state: "Looking…", list_windows: "Looking…", get_desktop_state: "Looking…", zoom: "Looking…", screenshot: "Looking…",
   verify_state: "Checking…", click: "Clicking…", double_click: "Clicking…", right_click: "Clicking…", type_text: "Typing…", set_value: "Typing…",
   press_key: "Pressing keys…", hotkey: "Pressing keys…", scroll: "Scrolling…", drag: "Dragging…", launch_app: "Opening the app…",
-  bring_to_front: "Switching windows…", set_agent_cursor_motion: "Getting ready…", move_cursor: "Moving…" };
+  bring_to_front: "Switching windows…", set_agent_cursor_motion: "Getting ready…", move_cursor: "Moving…", run_steps: "Doing it…" };
 const WORKING = { type_text: "act:type", set_value: "act:type", press_key: "act:type", hotkey: "act:type",
   get_window_state: "act:scan", list_windows: "act:scan", get_desktop_state: "act:scan", zoom: "act:scan",
-  click: "act:focus", double_click: "act:focus", launch_app: "act:aha" };
+  click: "act:focus", double_click: "act:focus", run_steps: "act:focus", launch_app: "act:aha" };
 
 widget.on((m) => {
   if (m.type === "look") { // from Settings: her color, the bar's style and light or dark

@@ -7,7 +7,7 @@ import collections, glob, os, queue, sys, threading
 RATE, BLOCK = 16000, 480      # 30 ms blocks
 LANGUAGE = "en"               # None = auto-detect (less reliable on short phrases)
 MIN_LEVEL = 0.008             # raise if background noise triggers it, lower if it misses quiet speech
-END_BLOCKS = 23               # ~0.7 s of quiet ends a phrase
+END_BLOCKS = 18               # ~0.55 s of quiet ends a phrase (Claude handles a sentence split in two)
 MAX_BLOCKS = 500              # ~15 s: cut a phrase that never pauses
 
 
