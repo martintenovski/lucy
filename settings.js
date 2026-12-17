@@ -118,6 +118,44 @@ widget.on((m) => {
     $("download").hidden = !m.newer;
     $("update-title").textContent = m.error ? "Couldn't check for updates" : m.newer ? `Lucy ${m.latest} is available` : "You're up to date";
     $("update-text").textContent = m.error ? m.error : m.newer ? `You have ${m.version}. Lucy downloads it, installs it and restarts. Your settings stay.` : `Version ${m.version} is the latest.`;
+    if (m.notes) showNotes(m);
   }
 });
+// Release notes come as GitHub Markdown. Only what the notes use is turned into elements (paragraphs, "- " lists,
+// **bold**, [links](…) as plain text), and always as text nodes, never as HTML.
+function inline(parent, text) {
+  text = text.replace(/\[([^\]]+)\]\([^)]+\)/g, "$1").replace(/`/g, "");
+  text.split(/(\*\*[^*]+\*\*)/).forEach((part) => {
+    if (/^\*\*[^*]+\*\*$/.test(part)) parent.appendChild(document.createElement("b")).textContent = part.slice(2, -2);
+    else if (part) parent.appendChild(document.createTextNode(part));
+  });
+}
+function showNotes(m) {
+  const box = $("notes");
+  box.replaceChildren();
+  for (const note of m.notes) {
+    if (m.notes.length > 1) {
+      const h = box.appendChild(document.createElement("h3"));
+      h.textContent = `Lucy ${note.version}`;
+      if (note.date) h.appendChild(document.createElement("small")).textContent = new Date(note.date).toLocaleDateString(undefined, { day: "numeric", month: "short", year: "numeric" });
+    }
+    let list = null;
+    for (const raw of note.body.split(/\r?\n/)) {
+      const line = raw.trim();
+      if (!line || line.startsWith("**Update:**") || /^#+\s*$/.test(line)) { list = null; continue; } // the "how to update" line is this page
+      const item = line.match(/^[-*]\s+(.*)/);
+      if (item) {
+        list ||= box.appendChild(document.createElement("ul"));
+        inline(list.appendChild(document.createElement("li")), item[1]);
+      } else {
+        list = null;
+        inline(box.appendChild(document.createElement("p")), line.replace(/^#+\s*/, ""));
+      }
+    }
+  }
+  $("notes-title").textContent = m.newer ? (m.notes.length > 1 ? "What's new in these updates" : `What's new in ${m.latest}`) : `What's new in ${m.version}`;
+  $("notes-sub").textContent = m.newer ? "What you get when you update." : "The version you have.";
+  $("notes-card").hidden = !box.childElementCount;
+}
+
 widget.do("settings-get");

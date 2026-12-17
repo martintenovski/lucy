@@ -22,6 +22,15 @@
   #picker { position: absolute; width: 0; height: 0; opacity: 0; pointer-events: none; }
   #hotkey.recording { color: #f5b62e; }
   .error { color: #ff99a4 !important; }
+  /* Release notes, from GitHub */
+  #notes { padding-left: 36px; font-size: 13px; line-height: 1.5; color: rgba(255,255,255,.78); }
+  #notes h3 { margin: 14px 0 4px; font-size: 13px; font-weight: 600; color: #fff; }
+  #notes h3:first-child { margin-top: 0; }
+  #notes h3 small { font-weight: 400; color: rgba(255,255,255,.5); margin-left: 6px; }
+  #notes p { margin: 6px 0; }
+  #notes ul { margin: 4px 0; padding-left: 18px; }
+  #notes li { margin: 3px 0; }
+  #notes b { color: #fff; font-weight: 600; }
 </style>
 </head>
 <body>
@@ -71,6 +80,11 @@
     <div class="card"><span class="glyph">&#xE895;</span>
       <div class="what"><b id="update-title">Check for updates</b><span id="update-text">Lucy checks GitHub once a day and tells you when a new version is ready.</span></div>
       <button id="download" class="accent" hidden>Update now</button><button id="check">Check now</button></div>
+    <div class="card stack" id="notes-card" hidden>
+      <div class="row"><span class="glyph">&#xE8A5;</span>
+        <div class="what"><b id="notes-title">What's new</b><span id="notes-sub"></span></div></div>
+      <div id="notes"></div>
+    </div>
 
     <h2>About</h2>
     <div class="card"><span class="glyph">&#xE946;</span>
