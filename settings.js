@@ -30,6 +30,7 @@ function showColor(color) {
   $("picker").value = color;
 }
 $("setup").onclick = () => widget.do("setup-open");
+$("tour").onclick = () => widget.do("welcome-open");
 $("check").onclick = () => { $("check").disabled = true; $("update-text").textContent = "Checking…"; widget.do("update-check"); };
 $("download").onclick = () => { $("download").disabled = $("check").disabled = true; $("update-text").textContent = "Starting the download…"; widget.do("update-download"); };
 $("repo").onclick = () => widget.do("open-repo");

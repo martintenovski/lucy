@@ -12,7 +12,7 @@ She answers in text, never out loud.
 
 1. Download `Lucy-Setup-<version>.exe` from the latest release and run it.
    Windows may warn that the app is from an unknown publisher (the installer isn't code-signed): choose **More info → Run anyway**.
-2. Lucy opens a **Set up Lucy** window. Click **Set up everything**. It installs, each from its maker's official installer:
+2. Lucy opens her **welcome tour**: what she can do, then **Install**, her look, your shortcuts, auto-hide and Start with Windows, step by step. On **Install**, click **Set up everything**. It installs, each from its maker's official installer (you can keep going while it works):
    - **Claude Code** (Anthropic)
    - **Cua Driver** (Cua)
    - **Speech engine**: its own Python plus faster-whisper and a speech model. Required. Takes about 3.8 GB with an NVIDIA graphics card, about 0.8 GB without one.
@@ -28,8 +28,8 @@ You need a Claude Pro or Max plan (the free plan doesn't include Claude Code).
 - **Drag** her anywhere. **Right-click** her (or the tray icon) for **Model**, **Effort**, **Settings…**, **Hide Lucy** and **Quit Lucy**.
   If she's hidden when the PC shuts down, she starts with Windows hidden too (tray icon only). Click the tray icon to bring her back.
 - **Updates:** she checks GitHub once a day and shows a notification when a new version is ready.
-- **Settings** has the model and effort, Lucy's color, a glass or solid input bar in light or dark mode, **Start with Windows**, your own typing shortcut (Alt+Space), push to talk on a key or mouse side button, the setup status and **Check for updates**.
-- **Ctrl+Alt+M** (or Ctrl+Alt+J if that's taken) turns the mic on or off from anywhere. Pick your own in Settings.
+- **Settings** has the model and effort, Lucy's color, a glass or solid input bar in light or dark mode, **Start with Windows**, your own typing shortcut (Alt+Space), push to talk on a key or mouse side button, the setup status, the **Welcome tour** again and **Check for updates**.
+- **Alt+Space** (or Ctrl+Alt+Space if that's taken) opens her bar so you can type, from anywhere. Pick your own in Settings.
 
 She asks before sending, deleting, buying or submitting anything you didn't clearly ask for, and never types passwords or payment details.
 

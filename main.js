@@ -116,7 +116,7 @@ function start(exe, args) {
 
 function startClaude() {
   const exe = findClaude();
-  if (!exe) { ui("error", { text: "Claude Code isn't set up yet." }); openSetup(); return false; }
+  if (!exe) { ui("error", { text: "Claude Code isn't set up yet." }); openWelcome("setup"); return false; }
   const child = start(exe, ["-p", "--input-format", "stream-json", "--output-format", "stream-json", "--verbose",
     "--model", settings.model, ...(settings.effort ? ["--effort", settings.effort] : []),
     "--tools", "WebSearch", "--strict-mcp-config", "--mcp-config", CUA_CONFIG, "--setting-sources", "",
@@ -235,7 +235,7 @@ function pushToTalk(down) {
 }
 
 function startEars(mode) {
-  if (!fs.existsSync(PYTHON)) { ui("error", { text: "The speech engine isn't set up yet." }); return openSetup(); }
+  if (!fs.existsSync(PYTHON)) { ui("error", { text: "The speech engine isn't set up yet." }); return openWelcome("setup"); }
   earsMode = mode; earsReady = false;
   const child = start(PYTHON, ["-u", path.join(__dirname, "listen.py"), String(process.pid), mode === "ptt" ? "hold" : "listen"]);
   ears = child;
@@ -330,10 +330,23 @@ async function runSetup(name) {
   await checkSetup();
 }
 
-function openSetup() {
-  if (setupWin && !setupWin.isDestroyed()) return setupWin.focus();
-  setupWin = fluentWindow("setup.html", "Set up Lucy", 760, 700);
-  setupWin.on("closed", sendSettings);
+// The welcome tour (welcome.html): what Lucy is, the setup steps above, her look, shortcuts and habits.
+// It shows once on the first start, and at its Install step whenever something she needs is missing.
+// at: a step to open at ("setup").
+function openWelcome(at = "") {
+  if (setupWin && !setupWin.isDestroyed()) { if (at) toSetup("goto", { step: at }); return setupWin.focus(); }
+  nativeTheme.themeSource = "dark";
+  setupWin = new BrowserWindow({ width: 1000, height: 680, resizable: false, maximizable: false, fullscreenable: false, title: "Welcome to Lucy", icon,
+    backgroundColor: "#0b0c10", titleBarStyle: "hidden", titleBarOverlay: { color: "#0b0c10", symbolColor: "#c9ccd6", height: 40 }, // always dark, its own title bar
+    webPreferences: { preload: path.join(__dirname, "preload.js") } });
+  setupWin.loadFile("welcome.html", { query: at ? { step: at } : {} });
+  setupWin.webContents.on("did-finish-load", () => sendIcon(setupWin));
+  setupWin.on("closed", () => {
+    setupWin = null;
+    if (!settings.onboarded) save({ onboarded: true }); // closed is done too: Settings can show it again
+    registerHotkey(); // in case it closed while picking a new shortcut
+    sendSettings();
+  });
 }
 
 // ---- settings window ----
@@ -444,10 +457,11 @@ function startKeys(record = false) {
   });
 }
 
+const openWindows = () => [settingsWin, setupWin].filter((w) => w && !w.isDestroyed()); // Settings and the welcome tour
 async function sendSettings() {
-  if (!settingsWin || settingsWin.isDestroyed()) return;
+  if (!openWindows().length) return;
   const setup = await checkSetup();
-  settingsWin.webContents.send("ui", { type: "settings", ...settings, models: MODELS, efforts: EFFORTS, colors: COLORS, hotkey, hotkeyError, ptt: settings.ptt, pttError, version: app.getVersion(),
+  for (const w of openWindows()) w.webContents.send("ui", { type: "settings", ...settings, models: MODELS, efforts: EFFORTS, colors: COLORS, hotkey, hotkeyError, ptt: settings.ptt, pttError, version: app.getVersion(),
     packaged: app.isPackaged, startWithWindows: app.getLoginItemSettings(LOGIN).openAtLogin, setupReady: Object.values(setup).every(Boolean) });
 }
 
@@ -455,7 +469,7 @@ async function sendSettings() {
 const newerThan = (a, b) => { const x = a.split(".").map(Number), y = b.split(".").map(Number); for (let i = 0; i < 3; i++) if ((x[i] || 0) !== (y[i] || 0)) return (x[i] || 0) > (y[i] || 0); return false; };
 // Test hooks: --pretend-version=<x.y.z> makes an older build, --update-dry-run downloads but doesn't install.
 const pretendVersion = process.argv.find((a) => a.startsWith("--pretend-version="))?.split("=")[1];
-const toSettings = (type, data) => { if (settingsWin && !settingsWin.isDestroyed()) settingsWin.webContents.send("ui", { type, ...data }); };
+const toSettings = (type, data) => { for (const w of openWindows()) w.webContents.send("ui", { type, ...data }); };
 let release = null, updating = false, ready = ""; // ready: a newer version that a check found
 // Also sends the release notes Settings shows: every version newer than this one, or this version's own notes.
 // quiet: a check because Settings opened, so no notification on top of it.
@@ -628,10 +642,17 @@ else app.whenReady().then(() => {
   ipcMain.on("menu", () => menu().popup({ window: win }));
   ipcMain.on("setup-status", () => {
     for (const data of setupLog) setupWin?.webContents.send("ui", { type: "log", ...data });
-    checkSetup();
+    sendSettings(); // checks the setup as well
   });
   ipcMain.on("setup-run", (_, name) => runSetup(name));
-  ipcMain.on("setup-open", openSetup);
+  ipcMain.on("setup-open", () => openWelcome("setup"));
+  ipcMain.on("welcome-open", () => openWelcome());
+  ipcMain.on("welcome-done", async () => { // "Meet Lucy": she pops in, warm for the first command
+    save({ onboarded: true });
+    setupWin?.close();
+    show();
+    if (Object.values(await checkSetup()).every(Boolean)) warm();
+  });
   ipcMain.on("settings-get", () => { sendSettings(); checkUpdates(true); }); // Settings opened: fresh update state and notes
   ipcMain.on("settings-set", (_, change) => {
     if ("model" in change || "effort" in change) return choose(change); // restarts Claude with the new choice
@@ -655,8 +676,12 @@ else app.whenReady().then(() => {
   ipcMain.on("open-repo", () => shell.openExternal(`https://github.com/${REPO}`));
   ipcMain.on("open-link", (_, url) => { if (/^https:\/\/[\w.-]+(\/[\w./-]*)?$/.test(url)) shell.openExternal(url); });
 
-  // First run, or something went missing: show the setup window.
-  checkSetup().then((state) => { if (!Object.values(state).every(Boolean)) openSetup(); else warm(); });
+  // First run: the welcome tour. Later, if something she needs went missing: the tour at its Install step.
+  checkSetup().then((state) => {
+    const ready = Object.values(state).every(Boolean);
+    if (!settings.onboarded) openWelcome(); else if (!ready) openWelcome("setup");
+    if (ready) warm();
+  });
 
   // Updates: a minute after she starts (--auto-check-ms=<ms> for tests), then every hour if a day has passed.
   setTimeout(autoCheck, Number(process.argv.find((a) => a.startsWith("--auto-check-ms="))?.split("=")[1]) || 60 * 1000);
@@ -671,7 +696,8 @@ else app.whenReady().then(() => {
     if (demo === "listening") { ui("mic", { state: "on" }); setInterval(() => ui("level", { value: 0.02 + Math.random() * 0.08 }), 90); }
     if (demo === "done") { ui("task", { text: "open YouTube" }); ui("reply", { text: "YouTube is open in Firefox." }); ui("done"); }
     if (arg("say")) send(arg("say"));
-    if (arg("setup")) { openSetup(); runSetup(arg("setup")); } // --setup=<claude|signin|cua|speech|all>
+    if (arg("setup")) { openWelcome("setup"); runSetup(arg("setup")); } // --setup=<claude|signin|cua|speech|all>
+    if (process.argv.includes("--welcome")) openWelcome(); // the tour, as on a first start
     if (process.argv.includes("--settings")) openSettings();
     if (process.argv.includes("--test-update")) { // opens Settings at Updates, checks and downloads
       openSettings();
