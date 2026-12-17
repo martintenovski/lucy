@@ -179,14 +179,29 @@ addEventListener("contextmenu", (e) => { e.preventDefault(); widget.do("menu"); 
 
 stopButton.onclick = () => widget.do("stop");
 $("dismiss").onclick = hideCard;
+// Opening pours the field out (CSS "pour"); closing runs the same spring back down to the text's width, then swaps.
+let closing = null;
 function typing(on) {
-  cmd.hidden = !on;
-  text.hidden = on;
-  if (on) cmd.focus();
+  if (on) {
+    if (closing) { closing.cancel(); closing = null; }
+    cmd.hidden = false; text.hidden = true; cmd.focus();
+    return;
+  }
+  if (cmd.hidden || closing) return;
+  const px = (el, k) => parseFloat(getComputedStyle(el)[k]) || 0;
+  const to = px(text, "width") + px(text, "paddingRight") - px(cmd, "paddingLeft") - px(cmd, "paddingRight");
+  closing = cmd.animate([{ width: cmd.getBoundingClientRect().width - px(cmd, "paddingLeft") - px(cmd, "paddingRight") + "px" }, { width: to + "px", opacity: 0 }],
+    { duration: 450, easing: "cubic-bezier(.3,1.5,.5,1)" });
+  cmd.blur();
+  closing.onfinish = () => {
+    closing = null; cmd.hidden = true; text.hidden = false;
+    text.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 160 });
+  };
 }
 micButton.onmousedown = (e) => e.preventDefault(); // don't take focus from the input
 micButton.onclick = () => widget.do("mic");
 text.onclick = () => typing(true); // the pill's text is the input field
+cmd.onpointerdown = () => { if (closing) typing(true); }; // caught it while it was closing
 cmd.onblur = () => { if (!cmd.value.trim()) typing(false); }; // clicked away without typing
 cmd.onkeydown = (e) => {
   if (e.key === "Escape") typing(false);
