@@ -1,6 +1,9 @@
 """Always-on microphone -> one line of text per spoken phrase, on this PC (faster-whisper).
 
 stdout protocol for the widget: "READY" once, then one phrase per line. "ERR: ..." on failure.
+argv: <widget pid> [listen|hold]. stdin commands, one per line, switch what the mic does without reloading the model:
+  listen  = always on, a phrase ends at a pause      hold    = push to talk: record everything until "release"
+  release = stop recording and transcribe what was said while held (then the mic is closed until the next command)
 """
 import collections, glob, os, queue, sys, threading
 
@@ -64,32 +67,87 @@ def exit_with(pid):
     os._exit(0)
 
 
+def commands():
+    """Lines waiting on stdin, without blocking (a reader thread would deadlock numpy, see exit_with)."""
+    import ctypes, msvcrt
+    k = ctypes.windll.kernel32
+    k.PeekNamedPipe.argtypes = [ctypes.c_void_p, ctypes.c_void_p, ctypes.c_uint32, ctypes.c_void_p, ctypes.c_void_p, ctypes.c_void_p]
+    try:
+        handle = msvcrt.get_osfhandle(0)
+    except OSError:
+        return lambda: []
+    buffer = b""
+
+    def read():
+        nonlocal buffer
+        avail = ctypes.c_uint32(0)
+        if not k.PeekNamedPipe(handle, None, 0, None, ctypes.byref(avail), None) or not avail.value:
+            return []
+        buffer += os.read(0, avail.value)
+        *lines, buffer = buffer.split(b"\n")
+        return [line.decode().strip() for line in lines if line.strip()]
+    return read
+
+
 def main():
     if len(sys.argv) > 1:
         threading.Thread(target=exit_with, args=(int(sys.argv[1]),), daemon=True).start()
+    mode = sys.argv[2] if len(sys.argv) > 2 else "listen"
     import numpy as np
     import sounddevice as sd
 
     model = load()
-    audio, phrases = queue.Queue(), Phrases()
-    with sd.InputStream(samplerate=RATE, blocksize=BLOCK, channels=1, dtype="float32",
-                        callback=lambda data, *_: audio.put(data[:, 0].copy())):
-        print("READY", flush=True)
-        count = 0
-        while True:
-            block = audio.get()  # recording continues while we transcribe
-            level = float(np.sqrt(np.mean(block ** 2)))
-            count += 1
-            if count % 2 == 0:
-                print(f"@{level:.4f}", flush=True)  # drives the widget's animation
-            phrase = phrases.feed(block, level)
-            if phrase is None:
-                continue
-            segments, _ = model.transcribe(np.concatenate(phrase), language=LANGUAGE, beam_size=1,
-                                           vad_filter=True, condition_on_previous_text=False)
-            text = " ".join(s.text.strip() for s in segments if s.no_speech_prob < 0.6).strip()
-            if text:
-                print(text, flush=True)
+    audio, phrases, held, pending = queue.Queue(), Phrases(), [], commands()
+
+    def say(blocks):
+        segments, _ = model.transcribe(np.concatenate(blocks), language=LANGUAGE, beam_size=1,
+                                       vad_filter=True, condition_on_previous_text=False)
+        text = " ".join(s.text.strip() for s in segments if s.no_speech_prob < 0.6).strip()
+        if text:
+            print(text, flush=True)
+
+    stream = sd.InputStream(samplerate=RATE, blocksize=BLOCK, channels=1, dtype="float32",
+                            callback=lambda data, *_: audio.put(data[:, 0].copy()))
+    stream.start()
+    print("READY", flush=True)
+    count = 0
+    while True:
+        for command in pending():
+            if command in ("listen", "hold"):
+                if not stream.active:
+                    stream.start()
+                if command == "hold":
+                    held = []
+                elif mode != "listen":
+                    phrases = Phrases()
+                mode = command
+            elif command == "release" and mode == "hold":
+                stream.stop()  # the mic is closed until the next press
+                while not audio.empty():
+                    held.append(audio.get())
+                mode = "idle"
+                if held:
+                    say(held)
+                held = []
+        try:
+            block = audio.get(timeout=0.05)  # recording continues while we transcribe
+        except queue.Empty:
+            continue
+        if mode == "idle":
+            continue
+        level = float(np.sqrt(np.mean(block ** 2)))
+        count += 1
+        if count % 2 == 0:
+            print(f"@{level:.4f}", flush=True)  # drives the widget's animation
+        if mode == "hold":
+            held.append(block)
+            if len(held) >= 30 * RATE // BLOCK:  # 30 s: send what we have and keep going
+                say(held)
+                held = []
+            continue
+        phrase = phrases.feed(block, level)
+        if phrase is not None:
+            say(phrase)
 
 
 def selftest():

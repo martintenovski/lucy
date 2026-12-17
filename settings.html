@@ -20,7 +20,8 @@
   .swatch.custom:not(.on) i::after { content: "\E710"; color: #fff; text-shadow: 0 0 4px rgba(0,0,0,.6); }
   .swatch.custom.on i { background: var(--c); }
   #picker { position: absolute; width: 0; height: 0; opacity: 0; pointer-events: none; }
-  #hotkey.recording { color: #f5b62e; }
+  #hotkey.recording, #ptt.recording { color: #f5b62e; }
+  #ptt-off { margin-right: 8px; }
   .error { color: #ff99a4 !important; }
   /* Release notes, from GitHub */
   #notes { padding-left: 36px; font-size: 13px; line-height: 1.5; color: rgba(255,255,255,.78); }
@@ -72,6 +73,9 @@
     <div class="card"><span class="glyph">&#xE765;</span>
       <div class="what"><b>Mic shortcut</b><span id="hotkey-text">Turns the mic on or off, from any app.</span></div>
       <span class="state" id="hotkey"></span><button id="hotkey-change">Change</button></div>
+    <div class="card"><span class="glyph">&#xE720;</span>
+      <div class="what"><b>Push to talk</b><span id="ptt-text">Hold a key or a mouse side button to talk, let go to send.</span></div>
+      <span class="state" id="ptt"></span><button id="ptt-off" hidden>Turn off</button><button id="ptt-change">Set</button></div>
     <div class="card" id="setup-card"><span class="glyph">&#xE90F;</span>
       <div class="what"><b>Setup</b><span>Claude Code, sign-in, Cua Driver and the speech engine.</span></div>
       <span class="state" id="setup-state"></span><button id="setup">Open setup</button></div>

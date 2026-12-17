@@ -35,17 +35,43 @@ $("repo").onclick = () => widget.do("open-repo");
 $("close").onclick = () => window.close();
 document.body.onclick = (e) => { if (e.target.dataset.url) widget.do("open-link", e.target.dataset.url); };
 
-// ---- shortcut picker: press the keys, we turn them into an Electron accelerator ----
-const label = (accel) => accel.replace(/Control/g, "Ctrl").replace(/Super/g, "Win");
-let recording = false, current = "";
-function record(on) {
-  recording = on;
-  $("hotkey").classList.toggle("recording", on);
-  $("hotkey").textContent = on ? "Press keys…" : label(current) || "None";
-  $("hotkey-change").textContent = on ? "Cancel" : "Change";
-  widget.do("hotkey-pause", on); // so the current shortcut can be pressed again without waking Lucy
+// ---- shortcut pickers: press the keys (or a mouse side button), we turn them into an Electron accelerator ----
+// Two pickers: "hotkey" (mic on/off) and "ptt" (push to talk). While one listens, the main process catches keys
+// before Windows does (keys.py) and sends them as "recorded"; the keydown/mousedown handlers below are the fallback.
+const label = (accel) => ({ Mouse4: "Mouse back button", Mouse5: "Mouse forward button" })[accel] || accel.replace(/Control/g, "Ctrl").replace(/Super/g, "Win");
+const HINT = { hotkey: "Turns the mic on or off, from any app.", ptt: "Hold a key or a mouse side button to talk, let go to send." };
+let recording = null, current = { hotkey: "", ptt: "" }, errors = { hotkey: "", ptt: "" };
+function showPicker(which) {
+  const on = recording === which;
+  $(which).classList.toggle("recording", on);
+  $(which).textContent = on ? "Press keys or a side button…" : label(current[which]) || "None";
+  $(`${which}-change`).textContent = on ? "Cancel" : which === "ptt" && !current.ptt ? "Set" : "Change";
+  if (which === "ptt") $("ptt-off").hidden = on || !current.ptt;
+  $(`${which}-text`).textContent = errors[which] || HINT[which];
+  $(`${which}-text`).classList.toggle("error", !!errors[which]);
 }
-$("hotkey-change").onclick = () => record(!recording);
+function record(which) {
+  const was = recording;
+  recording = which;
+  for (const w of ["hotkey", "ptt"]) showPicker(w);
+  if (!!which !== !!was) widget.do("hotkey-pause", !!which); // so the current shortcut can be pressed again without waking Lucy
+}
+$("hotkey-change").onclick = () => record(recording === "hotkey" ? null : "hotkey");
+$("ptt-change").onclick = () => record(recording === "ptt" ? null : "ptt");
+$("ptt-off").onclick = () => set({ ptt: "" });
+function pick(keys) { // a full shortcut was pressed while a picker listens
+  if (!recording) return;
+  if (keys === "Escape") return record(null);
+  const parts = keys.split("+"), key = parts.pop(), mods = parts;
+  if (!/^Mouse/.test(key) && (!mods.length || (mods.length === 1 && mods[0] === "Shift" && !/^F\d/.test(key)))) {
+    errors[recording] = "Use Ctrl, Alt or Win with a key, or a mouse side button, so it doesn't get in the way of typing.";
+    return showPicker(recording);
+  }
+  const which = recording;
+  errors[which] = "";
+  record(null);
+  set({ [which]: keys });
+}
 function keyName(e) {
   if (/^Key[A-Z]$/.test(e.code)) return e.code.slice(3);
   if (/^Digit\d$/.test(e.code)) return e.code.slice(5);
@@ -57,23 +83,17 @@ function keyName(e) {
 addEventListener("keydown", (e) => {
   if (!recording) return;
   e.preventDefault();
-  if (e.key === "Escape") return record(false);
+  if (e.key === "Escape") return record(null);
   const key = keyName(e);
   if (!key) return; // still holding only modifiers
-  const mods = [e.ctrlKey && "Control", e.altKey && "Alt", e.shiftKey && "Shift", e.metaKey && "Super"].filter(Boolean);
-  if (!mods.length || (mods.length === 1 && mods[0] === "Shift" && !/^F\d/.test(key))) {
-    $("hotkey-text").textContent = "Use Ctrl, Alt or Win with a key, so it doesn't get in the way of typing.";
-    $("hotkey-text").classList.add("error");
-    return;
-  }
-  recording = false;
-  $("hotkey-change").textContent = "Change";
-  $("hotkey").classList.remove("recording");
-  set({ hotkey: [...mods, key].join("+") });
+  pick([e.ctrlKey && "Control", e.altKey && "Alt", e.shiftKey && "Shift", e.metaKey && "Super", key].filter(Boolean).join("+"));
 });
+addEventListener("mousedown", (e) => { if (recording && (e.button === 3 || e.button === 4)) { e.preventDefault(); pick(e.button === 3 ? "Mouse4" : "Mouse5"); } });
+addEventListener("mouseup", (e) => { if (e.button === 3 || e.button === 4) e.preventDefault(); }); // no "back" in this window
 
 widget.on((m) => {
   if (m.type === "icon") return void (logo.src = m.url); // follows Lucy's color
+  if (m.type === "recorded") return pick(m.keys); // caught by keys.py, before Windows could act on it
   if (m.type === "settings") {
     if (!$("model").options.length) {
       options($("model"), m.models);
@@ -93,10 +113,9 @@ widget.on((m) => {
     $("autostart-card").hidden = !m.packaged; // only an installed Lucy can start with Windows
     $("version").textContent = `Version ${m.version}`;
     $("copyright").textContent = `© ${new Date().getFullYear()} Martin Tenovski`;
-    current = m.hotkey;
-    if (!recording) record(false);
-    $("hotkey-text").textContent = m.hotkeyError || "Turns the mic on or off, from any app.";
-    $("hotkey-text").classList.toggle("error", !!m.hotkeyError);
+    current = { hotkey: m.hotkey, ptt: m.ptt || "" };
+    errors = { hotkey: m.hotkeyError || "", ptt: m.pttError || "" };
+    for (const w of ["hotkey", "ptt"]) showPicker(w);
     $("setup-state").textContent = m.setupReady ? "Ready" : "Needs attention";
     $("setup-card").className = "card" + (m.setupReady ? " ok" : " failed");
   }

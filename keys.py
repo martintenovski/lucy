@@ -1,0 +1,153 @@
+"""Global shortcuts Electron can't give the widget: mouse side buttons, keys you hold (push to talk), and
+recording a new shortcut before Windows acts on it (Alt+Space would open the window menu, Win+key the Start menu).
+
+argv: <widget pid> <json>   json = {"binds": {"toggle": "Mouse5", "ptt": "Control+Space"}, "record": false}
+stdout: "down <name>" / "up <name>" for each bind; in record mode "rec <shortcut>" for every key or side button pressed.
+Bound keys and buttons are swallowed, so the app under the cursor doesn't also act on them (no browser "Back").
+"""
+import ctypes, ctypes.wintypes as w, json, os, sys, threading
+
+user32, kernel32 = ctypes.WinDLL("user32"), ctypes.WinDLL("kernel32")
+WH_KEYBOARD_LL, WH_MOUSE_LL = 13, 14
+KEY_DOWN, KEY_UP = (0x100, 0x104), (0x101, 0x105)
+WM_XBUTTONDOWN, WM_XBUTTONUP = 0x20B, 0x20C
+INJECTED = 0x10
+ACCEPT_INJECTED = 0 if os.environ.get("LUCY_KEYS_TEST") else 0xFF  # tests send keys with SendInput
+MASK = 0xE8  # an unassigned key: tapping it stops a lone Alt/Win release from opening a menu or Start
+
+
+class KBD(ctypes.Structure):
+    _fields_ = [("vk", w.DWORD), ("scan", w.DWORD), ("flags", w.DWORD), ("time", w.DWORD), ("extra", ctypes.c_size_t)]
+
+
+class MOUSE(ctypes.Structure):
+    _fields_ = [("x", w.LONG), ("y", w.LONG), ("data", w.DWORD), ("flags", w.DWORD), ("time", w.DWORD), ("extra", ctypes.c_size_t)]
+
+
+HOOKPROC = ctypes.WINFUNCTYPE(ctypes.c_ssize_t, ctypes.c_int, w.WPARAM, w.LPARAM)
+user32.SetWindowsHookExW.argtypes = [ctypes.c_int, HOOKPROC, w.HINSTANCE, w.DWORD]
+user32.SetWindowsHookExW.restype = ctypes.c_void_p
+user32.CallNextHookEx.argtypes = [ctypes.c_void_p, ctypes.c_int, w.WPARAM, w.LPARAM]
+user32.CallNextHookEx.restype = ctypes.c_ssize_t
+user32.GetAsyncKeyState.argtypes = [ctypes.c_int]
+user32.GetAsyncKeyState.restype = ctypes.c_short
+kernel32.GetModuleHandleW.restype = w.HMODULE
+
+# Names match Electron accelerators (and settings.js keyName), so main.js can hand keyboard ones to globalShortcut.
+NAMES = {0x20: "Space", 0x25: "Left", 0x26: "Up", 0x27: "Right", 0x28: "Down", 0x24: "Home", 0x23: "End", 0x21: "PageUp",
+         0x22: "PageDown", 0x2D: "Insert", 0x2E: "Delete", 0xC0: "`", 0xBD: "-", 0xBB: "=", 0xDB: "[", 0xDD: "]", 0xBA: ";",
+         0xDE: "'", 0xBC: ",", 0xBE: ".", 0xBF: "/", 0xDC: "\\", 0x1B: "Escape"}
+NAMES.update({c: chr(c) for c in range(0x41, 0x5B)})
+NAMES.update({c: chr(c) for c in range(0x30, 0x3A)})
+NAMES.update({0x70 + i: f"F{i + 1}" for i in range(24)})
+VK = {v: k for k, v in NAMES.items()}
+MODS = [("Control", (0x11,)), ("Alt", (0x12,)), ("Shift", (0x10,)), ("Super", (0x5B, 0x5C))]
+BUTTONS = {1: "Mouse4", 2: "Mouse5"}  # XBUTTON1 = back, XBUTTON2 = forward
+
+
+def held_mods():
+    return [name for name, vks in MODS if any(user32.GetAsyncKeyState(v) & 0x8000 for v in vks)]
+
+
+def mask():
+    user32.keybd_event(MASK, 0, 0, 0)
+    user32.keybd_event(MASK, 0, 2, 0)
+
+
+def say(line):
+    sys.stdout.write(line + "\n")
+    sys.stdout.flush()
+
+
+def parse(shortcut):
+    *mods, key = shortcut.split("+")
+    return sorted(mods), key
+
+
+def handlers(cfg):
+    """The two hook callbacks for a config, plus whether each hook is needed."""
+    record = cfg.get("record", False)
+    binds = {name: parse(s) for name, s in cfg.get("binds", {}).items() if s}
+    keys = {name: (mods, VK[key]) for name, (mods, key) in binds.items() if key in VK}
+    buttons = {key: name for name, (mods, key) in binds.items() if key in BUTTONS.values()}
+    down = set()  # binds being held, and keys swallowed on their way down (their release is swallowed too)
+
+    def on_key(code, wparam, lparam):
+        if code == 0:
+            k = KBD.from_address(lparam)
+            if not k.flags & INJECTED & ACCEPT_INJECTED and k.vk in NAMES:
+                mods = held_mods()
+                if record:
+                    if wparam in KEY_DOWN:
+                        if k.vk not in down:
+                            down.add(k.vk)
+                            say("rec " + "+".join(mods + [NAMES[k.vk]]))
+                            if "Alt" in mods or "Super" in mods:
+                                mask()
+                        return 1
+                    if k.vk in down:
+                        down.discard(k.vk)
+                        return 1
+                for name, (want, vk) in keys.items():
+                    if k.vk != vk:
+                        continue
+                    if wparam in KEY_DOWN and (name in down or sorted(mods) == want):
+                        if name not in down:  # key repeat while held: swallow quietly
+                            down.add(name)
+                            say("down " + name)
+                            if "Alt" in want or "Super" in want:
+                                mask()
+                        return 1
+                    if wparam in KEY_UP and name in down:
+                        down.discard(name)
+                        say("up " + name)
+                        return 1
+        return user32.CallNextHookEx(None, code, wparam, lparam)
+
+    def on_mouse(code, wparam, lparam):
+        if code == 0 and wparam in (WM_XBUTTONDOWN, WM_XBUTTONUP):
+            m = MOUSE.from_address(lparam)
+            button = BUTTONS.get(m.data >> 16)
+            if button and not m.flags & 1 & ACCEPT_INJECTED:  # flag 1: injected
+                if record:
+                    if wparam == WM_XBUTTONDOWN:
+                        say("rec " + button)
+                    return 1
+                name = buttons.get(button)
+                if name:
+                    say(("down " if wparam == WM_XBUTTONDOWN else "up ") + name)
+                    return 1
+        return user32.CallNextHookEx(None, code, wparam, lparam)
+
+    return on_key, on_mouse, bool(record or keys), bool(record or buttons)
+
+
+def main():
+    pid, cfg = int(sys.argv[1]), json.loads(sys.argv[2])
+    threading.Thread(target=exit_with, args=(pid,), daemon=True).start()
+    on_key, on_mouse, want_keys, want_mouse = handlers(cfg)
+    hooks = []  # keep the callbacks alive
+    module = kernel32.GetModuleHandleW(None)
+    if want_keys:
+        hooks.append(HOOKPROC(on_key))
+        user32.SetWindowsHookExW(WH_KEYBOARD_LL, hooks[-1], module, 0)
+    if want_mouse:
+        hooks.append(HOOKPROC(on_mouse))
+        user32.SetWindowsHookExW(WH_MOUSE_LL, hooks[-1], module, 0)
+    say("READY")
+    msg = w.MSG()
+    while user32.GetMessageW(ctypes.byref(msg), None, 0, 0) > 0:  # low-level hooks run inside this loop
+        user32.TranslateMessage(ctypes.byref(msg))
+        user32.DispatchMessageW(ctypes.byref(msg))
+
+
+def exit_with(pid):
+    """Remove the hooks (by exiting) as soon as the widget goes away."""
+    kernel32.OpenProcess.restype = ctypes.c_void_p
+    kernel32.WaitForSingleObject.argtypes = [ctypes.c_void_p, ctypes.c_uint32]
+    kernel32.WaitForSingleObject(kernel32.OpenProcess(0x100000, False, pid), 0xFFFFFFFF)
+    os._exit(0)
+
+
+if __name__ == "__main__":
+    main()
