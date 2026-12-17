@@ -89,6 +89,7 @@ widget.on((m) => {
     if (frame.getAttribute("src") !== src) { frame.src = src; anim = ""; }
     return;
   }
+  if (m.type === "hover") return hoverLucy(m.on);
   if (m.type === "level") {
     const level = Math.min(1, m.value * 9);
     if (m.value > 0.015) lastLoud = Date.now();
@@ -120,7 +121,7 @@ widget.on((m) => {
 setInterval(() => {
   widget.do("areas", [...document.querySelectorAll("#hit, #pill, #card.open")].map((el) => {
     const { x, y, width, height } = el.getBoundingClientRect();
-    return { x, y, width, height };
+    return { x, y, width, height, lucy: el === hit };
   }));
 }, 200);
 
@@ -141,10 +142,30 @@ function petLucy() {
   pets = (pets + 1) % 2;
   play(pets ? "rx:kiss" : "rx:giggle", pets ? 1300 : 1800);
 }
+// Resting the mouse on her is a pet: she enjoys it (head pat, chin scratch or a gentle stroke, with hearts)
+// for as long as it stays, and melts after a few seconds. She ignores it while she works or is angry.
+const PETS = ["pet:head", "pet:gentle", "pet:chin"], MELT_AFTER = 4000;
+let hovering = false, meltTimer = 0, lastPet = 0;
+function hoverLucy(on) {
+  hovering = on;
+  clearTimeout(meltTimer);
+  if (!on) {
+    if (anim.startsWith("pet:")) { play("act:smile", 1200); render(); } // a little smile as you leave
+    return;
+  }
+  if (busy || drag || Date.now() < angryUntil) return;
+  let i = Math.floor(Math.random() * PETS.length);
+  if (PETS[i] === lastPet) i = (i + 1) % PETS.length; // a different one than last time
+  lastPet = PETS[i];
+  play(PETS[i], Infinity); // loops until the mouse leaves
+  meltTimer = setTimeout(() => { if (hovering && anim.startsWith("pet:")) play("pet:melt", Infinity); }, MELT_AFTER);
+}
+
 addEventListener("mousemove", (e) => {
   if (!drag) return;
   const dx = e.screenX - drag.x, dy = e.screenY - drag.y;
   if (drag.moved || Math.abs(dx) + Math.abs(dy) > 4) {
+    if (!drag.moved && anim.startsWith("pet:")) { clearTimeout(meltTimer); play(""); } // picked up: no more petting
     widget.do("drag", dx, dy);
     drag = { x: e.screenX, y: e.screenY, moved: true };
   }

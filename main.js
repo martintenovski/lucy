@@ -468,15 +468,18 @@ else app.whenReady().then(() => {
   win.setAlwaysOnTop(true, "screen-saver");
   // Empty areas let clicks through. The page says where its parts are and we watch the cursor ourselves,
   // because Electron's own { forward: true } mouse forwarding drops out on Windows.
-  let areas = [], solid = false;
+  // The same check tells her when the cursor rests on her body, so she can react to it.
+  let areas = [], solid = false, hovered = false;
   win.setIgnoreMouseEvents(true);
   ipcMain.on("areas", (_, list) => { areas = list; });
   setInterval(() => {
     if (win.isDestroyed()) return;
     const cursor = screen.getCursorScreenPoint(), [wx, wy] = win.getPosition();
     const x = cursor.x - wx, y = cursor.y - wy;
-    const over = areas.some((a) => x >= a.x && x <= a.x + a.width && y >= a.y && y <= a.y + a.height);
+    const inside = (a) => x >= a.x && x <= a.x + a.width && y >= a.y && y <= a.y + a.height;
+    const over = areas.some(inside), onLucy = win.isVisible() && areas.some((a) => a.lucy && inside(a));
     if (over !== solid) win.setIgnoreMouseEvents(!(solid = over));
+    if (onLucy !== hovered) ui("hover", { on: (hovered = onLucy) });
   }, 50);
   win.loadFile("index.html");
   setInterval(() => { if (!win.isDestroyed() && win.isVisible()) win.moveTop(); }, 1000); // moveTop also un-hides
