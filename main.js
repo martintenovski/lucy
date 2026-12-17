@@ -1,5 +1,5 @@
 // Lucy, main process: window + local Whisper (listen.py) + Claude Code (the user's own subscription) + Cua Driver.
-const { app, BrowserWindow, Menu, globalShortcut, ipcMain, nativeImage, nativeTheme, screen, shell, Tray } = require("electron");
+const { app, BrowserWindow, Menu, globalShortcut, ipcMain, nativeImage, nativeTheme, Notification, screen, shell, Tray } = require("electron");
 const { spawn, execFile } = require("child_process");
 const readline = require("readline");
 const fs = require("fs");
@@ -283,10 +283,17 @@ function fluentWindow(file, title, width, height) {
   return w;
 }
 
-function openSettings() {
-  if (settingsWin && !settingsWin.isDestroyed()) return settingsWin.focus();
-  settingsWin = fluentWindow("settings.html", "Lucy settings", 760, 900);
-  settingsWin.on("closed", registerHotkey); // in case it closed while picking a new shortcut
+// atUpdates: open at the Updates section and check, so "Update now" is right there
+function openSettings(atUpdates = false) {
+  const fresh = !settingsWin || settingsWin.isDestroyed();
+  if (fresh) {
+    settingsWin = fluentWindow("settings.html", "Lucy settings", 760, 900);
+    settingsWin.on("closed", registerHotkey); // in case it closed while picking a new shortcut
+  } else settingsWin.focus();
+  if (atUpdates !== true) return;
+  const go = async () => { await settingsWin.webContents.executeJavaScript('document.querySelector("main").scrollTop = 1e6'); await checkUpdates(); };
+  if (fresh) settingsWin.webContents.once("did-finish-load", go); else go();
+  return settingsWin;
 }
 
 const sendLook = () => ui("look", { color: settings.color, bar: settings.bar, theme: settings.theme });
@@ -347,7 +354,7 @@ const newerThan = (a, b) => { const x = a.split(".").map(Number), y = b.split(".
 // Test hooks: --pretend-version=<x.y.z> makes an older build, --update-dry-run downloads but doesn't install.
 const pretendVersion = process.argv.find((a) => a.startsWith("--pretend-version="))?.split("=")[1];
 const toSettings = (type, data) => { if (settingsWin && !settingsWin.isDestroyed()) settingsWin.webContents.send("ui", { type, ...data }); };
-let release = null, updating = false;
+let release = null, updating = false, ready = ""; // ready: a newer version that a check found
 async function checkUpdates() {
   const version = pretendVersion || app.getVersion();
   try {
@@ -355,11 +362,27 @@ async function checkUpdates() {
     if (!res.ok) throw new Error(res.status === 404 ? "No releases published yet." : `GitHub answered ${res.status}.`);
     release = await res.json();
     const latest = String(release.tag_name).replace(/^v/, "");
-    settingsWin?.webContents.send("ui", { type: "update", version, latest, newer: newerThan(latest, version) });
+    const newer = newerThan(latest, version);
+    save({ lastUpdateCheck: Date.now() });
+    toSettings("update", { version, latest, newer });
+    ready = newer ? latest : "";
+    if (newer && settings.notifiedVersion !== latest) announce(latest);
   } catch (e) {
-    settingsWin?.webContents.send("ui", { type: "update", version, error: e.message });
+    toSettings("update", { version, error: e.message });
   }
 }
+// Once per new version: a Windows notification. The tray menu keeps an "Update to …" item until she updates.
+function announce(latest) {
+  save({ notifiedVersion: latest });
+  tray?.setToolTip(`Lucy - version ${latest} is ready`);
+  if (!Notification.isSupported()) return;
+  const note = new Notification({ title: `Lucy ${latest} is ready`, body: "Click to update. Your settings stay.", icon: icon.resize({ width: 64, height: 64 }) });
+  note.on("click", () => openSettings(true));
+  note.show();
+}
+// The daily check: an hourly tick that asks GitHub when the last answer is over a day old, so sleep and restarts don't matter.
+const DAY = 24 * 60 * 60 * 1000;
+const autoCheck = () => { if ((app.isPackaged || pretendVersion) && Date.now() - (settings.lastUpdateCheck || 0) > DAY) checkUpdates(); };
 // Download the new installer into the temp folder with progress, then run it silently and quit:
 // it replaces this Lucy and starts the new one (--force-run). Settings and the speech engine stay where they are.
 async function downloadUpdate() {
@@ -445,12 +468,13 @@ else app.whenReady().then(() => {
 
   // Built fresh each time so the ticks show the current choice.
   const menu = (extra = []) => Menu.buildFromTemplate([
+    ...(ready ? [{ label: `Update to ${ready}…`, click: () => openSettings(true) }, { type: "separator" }] : []),
     ...extra,
     { label: `Mic on/off${hotkey ? `  (${keyLabel(hotkey)})` : ""}`, click: wake },
     { label: "Model", submenu: MODELS.map(([id, label]) => ({ label, type: "radio", checked: settings.model === id, click: () => choose({ model: id }) })) },
     { label: "Effort", submenu: EFFORTS.map(([id, label]) => ({ label, type: "radio", checked: settings.effort === id, click: () => choose({ effort: id }) })) },
     { type: "separator" },
-    { label: "Settings…", click: openSettings },
+    { label: "Settings…", click: () => openSettings() },
     { label: "Hide Lucy", click: hide },
     { label: "Quit Lucy", click: () => app.quit() },
   ]);
@@ -497,6 +521,10 @@ else app.whenReady().then(() => {
 
   // First run, or something went missing: show the setup window.
   checkSetup().then((state) => { if (!Object.values(state).every(Boolean)) openSetup(); });
+
+  // Updates: a minute after she starts (--auto-check-ms=<ms> for tests), then every hour if a day has passed.
+  setTimeout(autoCheck, Number(process.argv.find((a) => a.startsWith("--auto-check-ms="))?.split("=")[1]) || 60 * 1000);
+  setInterval(autoCheck, 60 * 60 * 1000);
 
   // Test hooks: --demo=<busy|listening|done> fakes a state, --say=<text> sends one command, --shot=<file> saves a picture,
   // --setup=<step> runs a setup step.
