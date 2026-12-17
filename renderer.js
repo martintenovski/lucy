@@ -126,7 +126,7 @@ widget.on((m) => {
 
 // The window ignores the mouse except over Lucy, the pill and the card: tell the main process where those are.
 setInterval(() => {
-  widget.do("areas", [...document.querySelectorAll("#hit, #pill, #card.open")].map((el) => {
+  widget.do("areas", [...document.querySelectorAll(tucked ? "#card.open" : "#hit, #pill, #card.open")].map((el) => { // popped out: only her message, if any
     const { x, y, width, height } = el.getBoundingClientRect();
     return { x, y, width, height, lucy: el === hit };
   }));
@@ -179,7 +179,7 @@ addEventListener("mousemove", (e) => {
 });
 hit.addEventListener("mousedown", (e) => { if (e.button === 0) { drag = { x: e.screenX, y: e.screenY, moved: false }; widget.do("grab"); } });
 addEventListener("mouseup", () => {
-  if (drag?.moved) widget.do("drop"); // main saves where she is now
+  if (drag) widget.do("drop", drag.moved); // let go; after a drag main also saves where she is now
   if (drag && !drag.moved && !busy && mic !== "on") petLucy(); // the mic is its own button
   drag = null;
 });
@@ -219,11 +219,12 @@ cmd.onkeydown = (e) => {
 
 // ---- auto-hide ----
 // She is needed while you type, she works, her message shows, the mic hears you (or the push-to-talk key is held),
-// and while the mouse is on her. A little after none of that is true she pops out, and pops back in when it is.
+// and while the mouse is on her. A little after none of that is true she pops out, and pops back in when it is
+// (but not for the mouse: passing over the spot where she hides doesn't bring her back).
 let autoHide = false, tucked = false, tuckTimer = 0, lingerUntil = 0, tucking = [];
 const TUCK_AFTER = 1500, LINGER = 3000;
 const needed = () => !cmd.hidden || busy || card.classList.contains("open") || mic === "loading" ||
-  (mic === "on" && (ptt || Date.now() - lastLoud < QUIET_AFTER)) || !!drag || hovering || Date.now() < lingerUntil ||
+  (mic === "on" && (ptt || Date.now() - lastLoud < QUIET_AFTER)) || !!drag || (hovering && !tucked) || Date.now() < lingerUntil ||
   !!document.querySelector("#pill:hover, #card:hover");
 function checkTuck() {
   if (!autoHide || needed()) { clearTimeout(tuckTimer); tuckTimer = 0; if (tucked) untuck(); return; }

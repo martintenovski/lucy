@@ -631,7 +631,7 @@ else app.whenReady().then(() => {
   // Dragging follows the cursor from where she was picked up; place() keeps her on screen and picks the card's side.
   ipcMain.on("grab", () => { const c = screen.getCursorScreenPoint(), [x, y] = win.getPosition(); grab = { dx: c.x - x, dy: c.y - y }; });
   ipcMain.on("drag", () => { if (grab) { const c = screen.getCursorScreenPoint(); place(c.x - grab.dx, c.y - grab.dy); } });
-  ipcMain.on("drop", () => { grab = null; save({ position: win.getPosition() }); }); // remembered for the next start
+  ipcMain.on("drop", (_, moved = true) => { grab = null; if (moved) save({ position: win.getPosition() }); }); // remembered for the next start
   const replace = () => { if (!win.isDestroyed()) place(...win.getPosition()); };
   screen.on("display-metrics-changed", replace); // taskbar or resolution changed
   screen.on("display-removed", replace);
