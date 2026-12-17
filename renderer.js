@@ -45,12 +45,12 @@ function render() {
   if (Date.now() < holdUntil) { /* let a short reaction finish */ }
   else if (mic === "on" && !busy && !flash) listenAnim(talking);
   else if (anim.startsWith("listen:")) play("");
-  text.textContent = busy ? doing : mic === "loading" ? STARTING[Math.min(STARTING.length - 1, Math.floor((Date.now() - loadingSince) / 900))] : mic === "on" ? "Listening…" : "Start talking with Lucy →";
+  text.textContent = busy ? doing : mic === "loading" ? STARTING[Math.min(STARTING.length - 1, Math.floor((Date.now() - loadingSince) / 900))] : mic === "on" ? "Listening…" : mic === "ready" ? "Hold to talk" : "Start talking with Lucy →"; // ready: push to talk, waiting for the key
   stopButton.disabled = !busy;
   $("pill").classList.toggle("short", mic !== "off" && !busy);
-  micButton.classList.toggle("on", mic !== "off");          // inverted colors while the mic is on
+  micButton.classList.toggle("on", mic === "on" || mic === "loading");          // inverted colors while the mic is on
   micButton.classList.toggle("loading", mic === "loading");
-  micButton.title = mic === "off" ? "Turn the mic on" : "Turn the mic off";
+  micButton.title = mic === "on" || mic === "loading" ? "Turn the mic off" : "Turn the mic on";
 }
 
 function flashMood(mood, ms) {
@@ -112,6 +112,7 @@ widget.on((m) => {
   if (m.type === "done") { busy = false; if (answered && flash !== "needs") play("done"); else play(""); }
   if (m.type === "error") { busy = false; play(""); flashMood("failed", 4000); showCard(m.text); }
   if (m.type === "stopped") { busy = false; hideCard(); play("rx:flinch@1"); }
+  if (m.type === "side") { document.body.classList.toggle("up", m.up); if (m.up) $("above").append(card); else $("pill").after(card); } // low on the screen: the card opens above her
   render();
 });
 
@@ -166,12 +167,13 @@ addEventListener("mousemove", (e) => {
   const dx = e.screenX - drag.x, dy = e.screenY - drag.y;
   if (drag.moved || Math.abs(dx) + Math.abs(dy) > 4) {
     if (!drag.moved && anim.startsWith("pet:")) { clearTimeout(meltTimer); play(""); } // picked up: no more petting
-    widget.do("drag", dx, dy);
+    widget.do("drag");
     drag = { x: e.screenX, y: e.screenY, moved: true };
   }
 });
-hit.addEventListener("mousedown", (e) => { if (e.button === 0) drag = { x: e.screenX, y: e.screenY, moved: false }; });
+hit.addEventListener("mousedown", (e) => { if (e.button === 0) { drag = { x: e.screenX, y: e.screenY, moved: false }; widget.do("grab"); } });
 addEventListener("mouseup", () => {
+  if (drag?.moved) widget.do("drop"); // main saves where she is now
   if (drag && !drag.moved && !busy && mic !== "on") petLucy(); // the mic is its own button
   drag = null;
 });
