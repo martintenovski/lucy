@@ -26,6 +26,7 @@ You need a Claude Pro or Max plan (the free plan doesn't include Claude Code).
 - **Start talking with Lucy →**: click the bar's text to type a command instead.
 - **Drag** her anywhere. **Right-click** her (or the tray icon) for **Model**, **Effort**, **Settings…**, **Hide Lucy** and **Quit Lucy**.
   If she's hidden when the PC shuts down, she starts with Windows hidden too (tray icon only). Click the tray icon to bring her back.
+- **Updates:** she checks GitHub once a day and shows a notification when a new version is ready.
 - **Settings** has the model and effort, Lucy's color, a glass or solid input bar in light or dark mode, **Start with Windows**, your own mic shortcut, the setup status and **Check for updates**.
 - **Ctrl+Alt+M** (or Ctrl+Alt+J if that's taken) turns the mic on or off from anywhere. Pick your own in Settings.
 
