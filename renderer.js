@@ -111,6 +111,7 @@ function usageCard(u, again = false) {
   reply.classList.add("usage");
   reply.replaceChildren();
   const head = el("div", "u-head"); el("b", null, "Your Claude plan", head); el("span", null, ago(u.at), head);
+  if (u.email) el("div", "u-who", u.email); // whose plan: Lucy's own sign-in
   const fills = [];
   for (const [name, s, week] of [["Session", u.session, false], ["This week", u.week, true]]) {
     if (!s) continue;

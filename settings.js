@@ -45,10 +45,12 @@ widget.on((m) => {
   if (m.type === "icon") return void ($("logo").src = $("about-logo").src = m.url); // follows Lucy's color
   if (m.type === "recorded") return pick(m.keys); // caught by keys.py, before Windows could act on it
   if (m.type === "usage") { usage = m.usage; return showUsage(); }
+  if (m.type === "account") return showAccount(m.account, m.signingIn);
   if (m.type === "chats") return showChats(m.chatList);
   if (m.type === "settings") {
     usage = m.usage || null;
     showUsage();
+    if (!signingIn) showAccount(m.account);
     if (!document.querySelector('.seg[data-key="model"]').childElementCount) {
       segButtons("model", m.models);
       segButtons("effort", m.efforts);
@@ -85,6 +87,22 @@ widget.on((m) => {
     if (m.notes) showNotes(m);
   }
 });
+// ---- account: Lucy's own Claude sign-in. Switch account opens Claude's sign-in page; the new login replaces the old ----
+let signingIn = false, shownAccount;
+const PLANS = { pro: "Claude Pro", max: "Claude Max", team: "Claude Team", enterprise: "Claude Enterprise", free: "Claude Free" };
+function showAccount(a, waiting = false) {
+  signingIn = waiting;
+  shownAccount = a;
+  const b = $("account-switch");
+  $("account-email").textContent = a?.email || (a === undefined ? "Checking…" : "Not signed in");
+  $("account-plan").textContent = waiting ? "Finish signing in on Claude's page that opened…"
+    : a ? `${PLANS[a.plan] || "Claude"} plan · Lucy uses this account's limits` : "Sign in with your own Pro or Max plan.";
+  b.textContent = waiting ? "Waiting…" : a ? "Switch account" : "Sign in";
+  b.disabled = waiting;
+  b.className = "btn small" + (a || waiting ? "" : " primary");
+}
+$("account-switch").onclick = () => { showAccount(shownAccount, true); widget.do("account-switch"); };
+
 // ---- plan usage: what Claude reported with her last reply (main.js keeps it) ----
 let usage = null;
 const clock = (t) => new Date(t).toLocaleTimeString(undefined, { hour: "numeric", minute: "2-digit" });

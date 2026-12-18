@@ -16,6 +16,9 @@ const SETTINGS = path.join(app.getPath("userData"), "settings.json");
 const REPO = "martintenovski/lucy"; // public GitHub repo: releases are the updates
 
 // The official, unmodified Claude Code that the user installed and signed in to themselves. Lucy never sees their login.
+// Lucy has her own sign-in: Claude Code runs for her with this config folder, so her account, plan usage and chats
+// are hers, apart from the Claude Code in the terminal (which may be signed in to a work account).
+const CLAUDE_HOME = path.join(DATA, "claude");
 const findClaude = () => [path.join(os.homedir(), ".local", "bin", "claude.exe"), path.join(process.env.LOCALAPPDATA || "", "Microsoft", "WinGet", "Links", "claude.exe"),
   ...(process.env.PATH || "").split(";").filter(Boolean).map((dir) => path.join(dir, "claude.exe"))].find((p) => fs.existsSync(p));
 
@@ -110,9 +113,10 @@ function cleanEnv() {
   delete env.PSModulePath; // one inherited from PowerShell 7 breaks the installers' Windows PowerShell
   return env;
 }
+const claudeEnv = () => ({ ...cleanEnv(), CLAUDE_CONFIG_DIR: CLAUDE_HOME }); // Lucy's own sign-in (see CLAUDE_HOME)
 
 function start(exe, args) {
-  const child = spawn(exe, args, { cwd: DATA, env: cleanEnv(), windowsHide: true });
+  const child = spawn(exe, args, { cwd: DATA, env: claudeEnv(), windowsHide: true });
   child.stderr.on("data", (d) => { lastError = String(d).trim().split("\n").pop(); });
   child.stdin.on("error", () => {});
   return child;
@@ -148,7 +152,7 @@ function startClaude() {
     } else if (ev.type === "rate_limit_event") {
       // Claude sends the plan's limits with every reply: free to read, so Settings shows them without asking Claude
       const w = ev.rate_limit_info?.unifiedWindows || {}, slot = (x) => x && typeof x.utilization === "number" ? { used: x.utilization, resetsAt: x.resetsAt * 1000 } : null;
-      const usage = { session: slot(w.five_hour), week: slot(w.seven_day), at: Date.now() };
+      const usage = { session: slot(w.five_hour), week: slot(w.seven_day), at: Date.now(), email: settings.account?.email || "" };
       if (usage.session || usage.week) { save({ usage }); toSettings("usage", { usage }); ui("usage-fresh", { usage }); } // an open usage card updates
     } else if (ev.type === "result") {
       busy = false;
@@ -204,7 +208,6 @@ const NEW_CHAT_AFTER = Number(process.argv.find((a) => a.startsWith("--new-chat-
 let chats = (() => { try { const list = JSON.parse(fs.readFileSync(CHATS, "utf8")); return Array.isArray(list) ? list : []; } catch { return []; } })();
 let chat = null, quietTimer = 0; // chat: the one Claude is in now ({ id, title, at, count, last, reply }); no id until Claude names it
 const keepChats = () => settings.keepChats !== false;
-const CLAUDE_HOME = process.env.CLAUDE_CONFIG_DIR || path.join(os.homedir(), ".claude");
 function chatFiles(id) { // Claude Code's own files for one chat: <projects>/<folder>/<id>.jsonl, and a folder of the same name
   const root = path.join(CLAUDE_HOME, "projects"), found = [];
   if (!/^[\w-]+$/.test(id || "")) return found;
@@ -215,7 +218,8 @@ function chatFiles(id) { // Claude Code's own files for one chat: <projects>/<fo
 // in DATA/chats and puts it back before --resume. That way "90 days" and "Forever" hold.
 const COPIES = path.join(DATA, "chats");
 const copyOf = (id) => path.join(COPIES, id + ".jsonl");
-const hasChat = (id) => chatFiles(id).some((p) => p.endsWith(".jsonl")) || fs.existsSync(copyOf(id));
+const oldFile = (id) => { const dir = chats.find((c) => c.id === id)?.dir; return dir ? path.join(dir, id + ".jsonl") : ""; }; // where it was last seen
+const hasChat = (id) => chatFiles(id).some((p) => p.endsWith(".jsonl")) || fs.existsSync(copyOf(id)) || (!!oldFile(id) && fs.existsSync(oldFile(id)));
 function backupChat() {
   const id = chat?.id, from = id && chatFiles(id).find((p) => p.endsWith(".jsonl"));
   if (!from) return;
@@ -223,10 +227,14 @@ function backupChat() {
   fs.mkdirSync(COPIES, { recursive: true });
   fs.copyFile(from, copyOf(id) + ".tmp", (e) => { if (!e) fs.rename(copyOf(id) + ".tmp", copyOf(id), () => {}); });
 }
-function restoreChat(c) { // before --resume: Claude Code's file back from the copy, if it cleaned it up
-  if (chatFiles(c.id).some((p) => p.endsWith(".jsonl")) || !fs.existsSync(copyOf(c.id))) return;
-  const dir = c.dir || path.join(CLAUDE_HOME, "projects", DATA.replace(/[^a-zA-Z0-9]/g, "-"));
-  try { fs.mkdirSync(dir, { recursive: true }); fs.copyFileSync(copyOf(c.id), path.join(dir, c.id + ".jsonl")); } catch {}
+// Before --resume: Claude Code's file back from the copy, if it cleaned it up. Chats from before Lucy had her own
+// sign-in (0.8.2) sit in the terminal Claude Code's folder (c.dir): they come over from the copy, or from there.
+function restoreChat(c) {
+  if (chatFiles(c.id).some((p) => p.endsWith(".jsonl"))) return;
+  const from = [copyOf(c.id), c.dir && path.join(c.dir, c.id + ".jsonl")].find((p) => p && fs.existsSync(p));
+  if (!from) return;
+  const dir = c.dir && path.resolve(c.dir).startsWith(CLAUDE_HOME + path.sep) ? c.dir : path.join(CLAUDE_HOME, "projects", DATA.replace(/[^a-zA-Z0-9]/g, "-"));
+  try { fs.mkdirSync(dir, { recursive: true }); fs.copyFileSync(from, path.join(dir, c.id + ".jsonl")); c.dir = dir; } catch {}
 }
 const chatList = () => chats.map(({ id, title, at, count, last }) => ({ id, title, at, count, last, now: id === chat?.id }));
 function saveChats() {
@@ -241,9 +249,9 @@ function storeChat() { // the current chat, newest first
   saveChats();
 }
 function forgetChat(id) { // from the list and from Claude Code's files
+  const files = /^[\w-]+$/.test(id || "") ? [...chatFiles(id), copyOf(id), oldFile(id)].filter(Boolean) : [];
   chats = chats.filter((c) => c.id !== id);
   if (chat?.id === id) { chat = null; if (busy) stop(); else restartClaude(); } // the Claude writing it ends first
-  const files = /^[\w-]+$/.test(id || "") ? [...chatFiles(id), copyOf(id)] : [];
   setTimeout(() => { for (const p of files) fs.rm(p, { recursive: true, force: true }, () => {}); }, 1500);
 }
 function pruneChats() { // older than Keep them for, or gone from Claude Code's folder
@@ -417,12 +425,14 @@ function startEars(mode) {
 const LABELS = { claude: "Claude Code", signin: "Sign in to Claude", cua: "Cua Driver", speech: "Speech engine" };
 let running = "";
 
-const quietly = (exe, args) => new Promise((done) => execFile(exe, args, { env: cleanEnv(), windowsHide: true }, (err, out) => done(err ? "" : out)));
+// Its output even on an error exit: "auth status" ends with 1 when signed out, and says so in its JSON.
+const quietly = (exe, args) => new Promise((done) => execFile(exe, args, { env: claudeEnv(), windowsHide: true, timeout: 20000 }, (err, out) => done(out || "")));
 
 async function checkSetup() {
   const exe = findClaude();
   let auth = {};
   try { auth = JSON.parse((exe && (await quietly(exe, ["auth", "status", "--json"]))) || "{}"); } catch {}
+  noteAccount(auth);
   const state = { claude: !!exe, signin: !!auth.loggedIn, cua: fs.existsSync(CUA), speech: fs.existsSync(path.join(SPEECH, "ready")) };
   const gpu = fs.existsSync(path.join(process.env.SystemRoot, "System32", "nvidia-smi.exe")); // same test as setup-speech.ps1
   toSetup("state", { state, running, gpu });
@@ -443,17 +453,39 @@ function runLogged(exe, args) {
 }
 const powershell = (command) => runLogged("powershell.exe", ["-NoProfile", "-ExecutionPolicy", "Bypass", "-Command", command]);
 
-// Sign-in happens in Claude Code's own window and Anthropic's own page; we only wait until it reports signed in.
+// The account Lucy is signed in to (Settings shows it). Usage numbers belong to one account: a new one clears them.
+function noteAccount(auth) {
+  if (!auth || typeof auth.loggedIn !== "boolean") return; // Claude didn't answer: nothing known
+  const account = auth.loggedIn ? { email: String(auth.email || ""), plan: String(auth.subscriptionType || "") } : null;
+  if (settings.account !== undefined && JSON.stringify(account) === JSON.stringify(settings.account)) return;
+  const other = (account?.email || "") !== (settings.account?.email || "") || settings.account === undefined;
+  save({ account, ...(other ? { usage: null } : {}) });
+  toSettings("account", { account });
+  if (other) toSettings("usage", { usage: null });
+}
+const credentialsTime = () => { try { return fs.statSync(path.join(CLAUDE_HOME, ".credentials.json")).mtimeMs; } catch { return 0; } };
+
+// Sign-in happens in Claude Code's own window and Anthropic's own page; we only wait until it reports a new login
+// (its credentials file changes). From the setup and from Settings (Switch account: a new login replaces the old).
+let signingIn = false;
 async function signIn() {
   const exe = findClaude();
-  if (!exe) return false;
+  if (!exe || signingIn) return false;
+  signingIn = true;
+  toSettings("account", { account: settings.account, signingIn: true });
   toSetup("log", { line: "Finish signing in in the Claude window that opened (it opens Claude's own sign-in page)." });
-  spawn("cmd.exe", ["/c", `start "Claude sign-in" "${exe}" auth login`], { windowsVerbatimArguments: true, windowsHide: true, env: cleanEnv() });
-  for (let i = 0; i < 100; i++) {
+  const before = credentialsTime();
+  spawn("cmd.exe", ["/c", `start "Claude sign-in" "${exe}" auth login`], { windowsVerbatimArguments: true, windowsHide: true, env: claudeEnv() });
+  let ok = false;
+  for (let i = 0; i < 100 && !ok; i++) {
     await new Promise((wait) => setTimeout(wait, 3000));
-    if ((await checkSetup()).signin) return true;
+    ok = credentialsTime() > before && (await checkSetup()).signin;
   }
-  return false;
+  signingIn = false;
+  await checkSetup();
+  toSettings("account", { account: settings.account });
+  if (ok) { if (busy) restartAfter = true; else if (claude) restartClaude(); } // the next command uses the new login
+  return ok;
 }
 
 const STEPS = {
@@ -701,7 +733,7 @@ async function downloadUpdate() {
   const asset = release?.assets?.find((a) => a.name.endsWith(".exe"));
   if (!asset || updating) return;
   updating = true;
-  const file = path.join(os.tmpdir(), asset.name);
+  const file = path.join(fs.mkdtempSync(path.join(os.tmpdir(), "lucy-update-")), asset.name); // fresh folder: an old locked copy can't get in the way
   try {
     const res = await fetch(asset.browser_download_url);
     if (!res.ok || !res.body) throw new Error(`The download failed (GitHub answered ${res.status}).`);
@@ -714,16 +746,31 @@ async function downloadUpdate() {
       const percent = total ? Math.floor((got / total) * 100) : 0;
       if (percent !== shown) toSettings("update-progress", { percent: (shown = percent) });
     }
-    await new Promise((done, fail) => { out.on("error", fail); out.end(done); });
+    // "close", not "finish": only then has Windows let go of the file, else starting it fails with EBUSY
+    await new Promise((done, fail) => { out.on("error", fail); out.on("close", done); out.end(); });
     if (total && fs.statSync(file).size !== total) throw new Error("The download was incomplete. Try again.");
     toSettings("update-progress", { percent: 100, installing: true });
     if (process.argv.includes("--update-dry-run")) { updating = false; return toSettings("update-progress", { dryRun: file }); }
-    spawn(file, ["/S", "--force-run"], { detached: true, stdio: "ignore", windowsHide: true }).unref();
+    await runInstaller(file);
     setTimeout(() => app.quit(), 500);
   } catch (e) {
     updating = false;
-    fs.rmSync(file, { force: true });
-    toSettings("update-progress", { error: e.message });
+    try { fs.rmSync(file, { force: true }); } catch {} // still locked: the temp folder clears it later
+    const busy = e.code === "EBUSY" || /EBUSY/.test(e.message);
+    toSettings("update-progress", { error: busy ? "Windows is still checking the download. Try Update now again in a minute." : e.message });
+  }
+}
+// A fresh download can stay locked for a few seconds while the antivirus scans it, so a busy file gets more tries.
+async function runInstaller(file) {
+  for (let tries = 1; ; tries++) {
+    try {
+      const child = spawn(file, ["/S", "--force-run"], { detached: true, stdio: "ignore", windowsHide: true });
+      await new Promise((started, fail) => { child.once("spawn", started); child.once("error", fail); });
+      return child.unref();
+    } catch (e) {
+      if (!(e.code === "EBUSY" || /EBUSY/.test(e.message)) || tries >= 20) throw e;
+      await new Promise((wait) => setTimeout(wait, 1000));
+    }
   }
 }
 
@@ -881,6 +928,7 @@ else app.whenReady().then(() => {
   });
   // While a shortcut picker listens, no shortcut fires and keys.py catches keys before Windows (Alt+Space, Win+key).
   ipcMain.on("hotkey-pause", (_, on) => { if (on) { globalShortcut.unregisterAll(); startKeys(true); } else registerHotkey(); });
+  ipcMain.on("account-switch", () => signIn());
   ipcMain.on("update-check", () => checkUpdates());
   ipcMain.on("update-download", downloadUpdate);
   ipcMain.on("open-repo", () => shell.openExternal(`https://github.com/${REPO}`));

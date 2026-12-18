@@ -54,6 +54,7 @@
   .meter.full .pct { color: #ff6b7a; }
   .meter .reset { display: block; margin-top: 9px; font-size: 12.5px; color: var(--muted); }
   #usage.empty .pct, #usage.empty .bar i { opacity: 0; }
+  #account-email { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   /* Chat History: the chats main.js keeps (chats.json), newest first */
   .chat-head { display: flex; justify-content: space-between; align-items: baseline; }
   .chat-head em { font-style: normal; font-size: 12px; color: var(--muted); }
@@ -61,8 +62,8 @@
   #chat-list .what b { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   #chat-list .what b i { margin-left: 8px; padding: 1px 7px; border-radius: 99px; font-size: 10.5px; font-weight: 600; font-style: normal; background: var(--accent); color: var(--ink); vertical-align: 1px; }
   #chat-list .what span { display: block; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-  .icon-btn { width: 32px; padding: 0; display: grid; place-items: center; color: var(--muted); }
-  .icon-btn:hover:not(:disabled) { color: #ff8a96; }
+  .btn.icon-btn { width: 32px; min-width: 32px; flex: none; padding: 0; display: grid; place-items: center; color: var(--muted); }
+  .btn.icon-btn:hover:not(:disabled) { color: #ff8a96; }
   .chat-empty { padding: 22px 18px; text-align: center; color: var(--muted); font-size: 13px; }
   .chat-foot { display: flex; justify-content: flex-end; gap: 8px; margin-top: 12px; }
   .btn.danger { color: #ff8a96; }
@@ -84,8 +85,12 @@
     <section id="claude">
       <span class="eyebrow">Settings</span>
       <h2>Claude</h2>
-      <p class="lead">Which Claude model thinks for Lucy, and how hard it thinks before acting.</p>
+      <p class="lead">Your Claude account, which model thinks for Lucy, and how hard it thinks before acting.</p>
       <div class="stack">
+        <div><div class="label">Account <em>Lucy's own sign-in, apart from Claude Code in your terminal.</em></div>
+          <div class="card row" id="account-card"><div class="icon"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="8" r="4"/><path d="M4.5 20.5a7.5 7.5 0 0 1 15 0"/></svg></div>
+            <div class="what"><b id="account-email">Checking…</b><span id="account-plan"></span></div>
+            <button class="btn small" id="account-switch">Switch account</button></div></div>
         <div><div class="label">Model <em>Sonnet is quick and capable.</em></div><div class="seg compact" data-key="model"></div></div>
         <div><div class="label">Effort <em>Higher is slower and uses more of your plan.</em></div><div class="seg compact" data-key="effort"></div></div>
         <div><div class="label">Plan usage <em id="usage-when"></em></div>
