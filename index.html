@@ -127,7 +127,8 @@
   .h-empty[hidden] { display: none; }
   .h-new { display: flex; align-items: center; gap: 7px; padding: 7px 8px; margin: 6px -25px 0 -6px; border-radius: 10px; font-size: 12.5px; font-weight: 600; border-top: 1px solid rgba(255,255,255,.08); cursor: pointer; transition: background .15s; }
   .h-new:hover { background: rgba(255,255,255,.09); }
-  .h-new i { width: 18px; height: 18px; border-radius: 50%; display: grid; place-items: center; background: var(--use); color: var(--use-ink); font-style: normal; font-weight: 700; }
+  .h-new i { flex: none; width: 18px; height: 18px; border-radius: 50%; display: grid; place-items: center; background: var(--use); color: var(--use-ink); }
+  .h-new i svg { display: block; }
   .r-tag { width: fit-content; max-width: 100%; box-sizing: border-box; font-size: 11.5px; padding: 2px 8px 2px 6px; border-radius: 99px; background: rgba(255,255,255,.09); margin-bottom: 7px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   .r-tag::before { content: ""; display: inline-block; width: 7px; height: 7px; margin-right: 6px; border-radius: 50%; background: var(--use); vertical-align: 0; }
   .light .h-search { background: rgba(0,0,0,.05); box-shadow: inset 0 0 0 1px rgba(0,0,0,.08); color: #6b6f7d; }

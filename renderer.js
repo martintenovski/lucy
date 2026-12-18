@@ -184,7 +184,8 @@ function chatsCard(m) {
   }
   if (m.on) {
     const add = el("div", "h-new");
-    el("i", null, "+", add); add.append("New chat");
+    el("i", null, null, add).innerHTML = '<svg width="10" height="10" viewBox="0 0 10 10" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M5 1.5v7M1.5 5h7"/></svg>'; // drawn, so it sits dead center
+    add.append("New chat");
     add.onclick = () => { hideCard(); away(); widget.do("chat-new"); };
   }
   // room: below her the window has ~255 px for a card, above her ~165 px
