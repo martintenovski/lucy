@@ -6,6 +6,7 @@ const SECTIONS = [
   ["look", "Her look", '<circle cx="12" cy="12" r="8.5"/><circle cx="9" cy="9.5" r="1.2"/><circle cx="14.5" cy="8.5" r="1.2"/><path d="M8.5 15c1.8 1.6 5.2 1.6 7 0"/>'],
   ["shortcuts", "Shortcuts", '<rect x="2.5" y="6" width="19" height="12" rx="3"/><path d="M6.5 10h1M10.5 10h1M14.5 10h1M8 14h8"/>'],
   ["behavior", "Behavior", '<path d="M3 12s3.5-6 9-6 9 6 9 6-3.5 6-9 6-9-6-9-6z"/><circle cx="12" cy="12" r="2.5"/>'],
+  ["chats", "Chat History", '<path d="M5 5h14a1.5 1.5 0 0 1 1.5 1.5v9A1.5 1.5 0 0 1 19 17H10l-4.5 3.5V17H5a1.5 1.5 0 0 1-1.5-1.5v-9A1.5 1.5 0 0 1 5 5z"/><path d="M8 9.5h8M8 12.5h5"/>'],
   ["setup", "Setup", '<path d="M14.5 6.5a4 4 0 0 0-5.3 5.3L3.5 17.5l3 3 5.7-5.7a4 4 0 0 0 5.3-5.3l-2.6 2.6-2.4-.6-.6-2.4z"/>'],
   ["updates", "Updates", '<path d="M12 4v11M7.5 10.5L12 15l4.5-4.5"/><path d="M5 19h14"/>'],
   ["about", "About", '<circle cx="12" cy="12" r="8.5"/><path d="M12 11v5M12 8h.01"/>'],
@@ -43,12 +44,19 @@ document.body.addEventListener("click", (e) => { if (e.target.dataset.url) widge
 widget.on((m) => {
   if (m.type === "icon") return void ($("logo").src = $("about-logo").src = m.url); // follows Lucy's color
   if (m.type === "recorded") return pick(m.keys); // caught by keys.py, before Windows could act on it
+  if (m.type === "usage") { usage = m.usage; return showUsage(); }
+  if (m.type === "chats") return showChats(m.chatList);
   if (m.type === "settings") {
+    usage = m.usage || null;
+    showUsage();
     if (!document.querySelector('.seg[data-key="model"]').childElementCount) {
       segButtons("model", m.models);
       segButtons("effort", m.efforts);
     }
     showCommon(m);
+    $("keepchats").checked = m.keepChats;
+    $("chats").classList.toggle("off", !m.keepChats);
+    showChats(m.chatList);
     $("copyright").textContent = `© ${new Date().getFullYear()} Martin Tenovski`;
     $("setup-state").textContent = m.setupReady ? "Ready" : "Needs attention";
     $("setup-card").className = "card row" + (m.setupReady ? " ok" : " warn");
@@ -77,6 +85,90 @@ widget.on((m) => {
     if (m.notes) showNotes(m);
   }
 });
+// ---- plan usage: what Claude reported with her last reply (main.js keeps it) ----
+let usage = null;
+const clock = (t) => new Date(t).toLocaleTimeString(undefined, { hour: "numeric", minute: "2-digit" });
+function untilText(t) {
+  const min = Math.max(1, Math.round((t - Date.now()) / 60000));
+  if (min < 60) return `in ${min} min`;
+  const h = Math.floor(min / 60), m = min % 60;
+  return h < 24 ? `in ${h} h${m ? ` ${m} min` : ""}` : "";
+}
+function resetText(t, week) {
+  const d = new Date(t), today = new Date().toDateString() === d.toDateString();
+  const when = today ? clock(t) : `${d.toLocaleDateString(undefined, { weekday: "long" })} at ${clock(t)}`;
+  const soon = untilText(t);
+  return week && !soon ? `Resets ${when}` : `Resets ${soon}${today ? `, at ${when}` : `, ${when}`}`;
+}
+function agoText(t) {
+  const min = Math.round((Date.now() - t) / 60000);
+  if (min < 1) return "Updated just now";
+  if (min < 60) return `Updated ${min} min ago`;
+  const h = Math.round(min / 60);
+  return h < 24 ? `Updated ${h} h ago` : `Updated ${new Date(t).toLocaleDateString(undefined, { day: "numeric", month: "short" })}`;
+}
+function showUsage() {
+  const empty = !usage;
+  $("usage").classList.toggle("empty", empty);
+  $("usage-when").textContent = empty ? "Shows up after your first task" : agoText(usage.at);
+  for (const [id, slot, week] of [["use-session", usage?.session, false], ["use-week", usage?.week, true]]) {
+    const el = $(id), past = slot && slot.resetsAt <= Date.now(); // the window reset since: it starts fresh
+    const used = !slot ? 0 : past ? 0 : slot.used;
+    const pct = Math.round(used * 100);
+    el.querySelector(".pct").textContent = slot ? `${pct}%` : "";
+    el.querySelector(".bar i").style.width = `${Math.min(100, Math.max(used > 0 ? 2 : 0, pct))}%`;
+    el.classList.toggle("high", pct >= 75 && pct < 95);
+    el.classList.toggle("full", pct >= 95);
+    el.querySelector(".reset").textContent = !slot ? (week ? "Your weekly limit" : "Your 5-hour limit")
+      : past ? `Reset at ${clock(slot.resetsAt)}, fresh again` : resetText(slot.resetsAt, week);
+  }
+}
+setInterval(() => usage && showUsage(), 30000); // keeps "in 20 min" and "Updated 5 min ago" true
+
+// ---- Chat History: Continue opens it in Lucy, the bin forgets it (the chat and Claude's copy of it) ----
+$("keepchats").onchange = () => { $("chats").classList.toggle("off", !$("keepchats").checked); set({ keepChats: $("keepchats").checked }); };
+let chatTimer = 0;
+function chatWhen(t) {
+  const days = Math.floor((new Date().setHours(0, 0, 0, 0) - new Date(t).setHours(0, 0, 0, 0)) / 86400000), min = Math.round((Date.now() - t) / 60000);
+  if (min < 60) return min < 1 ? "Just now" : `${min} min ago`;
+  if (days === 0) return `Today at ${clock(t)}`;
+  if (days === 1) return "Yesterday";
+  if (days < 7) return new Date(t).toLocaleDateString(undefined, { weekday: "long" });
+  return new Date(t).toLocaleDateString(undefined, { day: "numeric", month: "short" });
+}
+let lastChats = [];
+function showChats(list = []) {
+  lastChats = list;
+  const box = $("chat-list"), el = (tag, cls, txt, parent) => { const e = document.createElement(tag); if (cls) e.className = cls; if (txt != null) e.textContent = txt; parent.append(e); return e; };
+  box.replaceChildren();
+  $("chat-count").textContent = list.length ? `${list.length} saved` : "";
+  $("chat-clear").hidden = !list.length;
+  $("chat-clear").classList.remove("sure");
+  $("chat-clear").textContent = "Delete all chats";
+  if (!list.length) el("div", "card chat-empty", "No chats yet. Talk to Lucy and they show up here.", box);
+  for (const c of list) {
+    const row = el("div", "card row", null, box), what = el("div", "what", null, row);
+    const name = el("b", null, c.title, what);
+    if (c.now) el("i", null, "now", name);
+    el("span", null, `${chatWhen(c.at)} · ${c.count} message${c.count === 1 ? "" : "s"}${c.last ? ` · “${c.last}”` : ""}`, what);
+    const go = el("button", "btn small", "Continue", row);
+    go.onclick = () => widget.do("chat-open", c.id);
+    const bin = el("button", "btn small icon-btn", null, row);
+    bin.title = "Delete this chat";
+    bin.innerHTML = '<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4.5 7h15M9.5 7V4.5h5V7M6.5 7l1 13h9l1-13"/></svg>';
+    bin.onclick = () => { bin.disabled = go.disabled = true; widget.do("chat-delete", c.id); };
+  }
+}
+$("chat-clear").onclick = () => { // asks once: a second click within 4 s deletes them all
+  const b = $("chat-clear");
+  if (!b.classList.contains("sure")) { b.classList.add("sure"); b.textContent = "Click again to delete all"; clearTimeout(chatTimer); chatTimer = setTimeout(() => { b.classList.remove("sure"); b.textContent = "Delete all chats"; }, 4000); return; }
+  clearTimeout(chatTimer);
+  b.disabled = true;
+  widget.do("chat-delete-all");
+  setTimeout(() => (b.disabled = false), 800);
+};
+setInterval(() => lastChats.length && showChats(lastChats), 60000); // keeps "12 min ago" true
+
 function setBadge(on) {
   const li = $("nav").querySelector('[data-id="updates"]');
   li.querySelector(".badge")?.remove();

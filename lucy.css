@@ -97,6 +97,8 @@ iframe.lucy { color-scheme: normal; } /* same scheme as her page, or Chromium pa
 .swatch.custom { background: conic-gradient(#e8483f, #f5a524, #3ecf8e, #3b93f0, #8b5cf6, #e152b0, #e8483f); }
 .swatch.custom.on { background: var(--c); }
 .swatch.custom:not(.on)::before { content: "+"; position: absolute; inset: 0; display: grid; place-items: center; color: #fff; font-size: 20px; font-weight: 600; text-shadow: 0 0 6px rgba(0,0,0,.6); }
+.swatch.dropper { display: grid; place-items: center; background: rgba(255,255,255,.05); color: var(--muted); transition: transform .15s, color .2s, background .2s; }
+.swatch.dropper:hover { color: var(--text); background: rgba(255,255,255,.09); }
 #picker { position: absolute; width: 0; height: 0; opacity: 0; pointer-events: none; }
 
 /* ---- a segmented choice (data-key is the setting it changes) ---- */

@@ -88,6 +88,53 @@
   #above { width: 100%; height: 150px; flex: none; display: flex; flex-direction: column; justify-content: flex-end; align-items: center; }
   .up #card { margin: 0 0 -22px; /* her fur starts ~34px into the stage */ z-index: 1; transform: translateY(10px) scale(.94); transform-origin: bottom; }
   .up #card.open { transform: none; }
+  /* the usage card (renderer.js usageCard): two bars in her color, yellow from 75%, red from 95% */
+  #reply.usage { max-height: none; overflow: visible; }
+  .u-head { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; margin-bottom: 9px; }
+  .u-head b { font-weight: 600; }
+  .u-head span, .u-top em { font-style: normal; font-size: 12px; opacity: .6; }
+  .u-row + .u-row { margin-top: 10px; }
+  .u-top { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; font-size: 12.5px; margin-bottom: 5px; white-space: nowrap; }
+  .u-top b { font-weight: 700; font-variant-numeric: tabular-nums; }
+  .u-bar { height: 6px; border-radius: 99px; background: rgba(255,255,255,.13); overflow: hidden; }
+  .light .u-bar { background: rgba(0,0,0,.09); }
+  .u-bar i { display: block; height: 100%; width: 0; border-radius: inherit; background: var(--use); transition: width .8s cubic-bezier(.2,.8,.2,1); }
+  .u-row.high .u-bar i { background: #f5b341; } .u-row.high b { color: #f5b341; }
+  .u-row.full .u-bar i { background: #ff5d6c; } .u-row.full b { color: #ff5d6c; }
+  .light .u-row.high b { color: #b86e00; } .light .u-row.full b { color: #d42a3c; }
+  /* the chats card (renderer.js chatsCard): "/chats", a click goes back into one */
+  #reply.hist { max-height: none; overflow: visible; }
+  .h-head { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; margin-bottom: 8px; }
+  .h-head b { font-weight: 600; } .h-head span { font-size: 12px; opacity: .6; }
+  .h-search { display: flex; align-items: center; gap: 7px; height: 28px; padding: 0 10px; border-radius: 9px; background: rgba(255,255,255,.08); box-shadow: inset 0 0 0 1px rgba(255,255,255,.08); color: #9ba0b2; margin: 0 -25px 8px 0; cursor: text; }
+  .h-search svg { flex: none; }
+  .h-search input { flex: 1; min-width: 0; border: 0; outline: 0; background: transparent; color: #eef0f6; font: inherit; font-size: 12.5px; padding: 0; }
+  .h-search input::placeholder { color: #9ba0b2; }
+  .h-search:focus-within { box-shadow: inset 0 0 0 1px var(--use); }
+  .h-list { margin: 0 -25px 0 -6px; display: flex; flex-direction: column; gap: 2px; max-height: 236px; overflow-y: auto; }
+  .h-list::-webkit-scrollbar { width: 8px; } .h-list::-webkit-scrollbar-thumb { background: rgba(255,255,255,.2); border-radius: 4px; border: 2px solid transparent; background-clip: padding-box; }
+  .h-item { display: grid; grid-template-columns: 1fr auto; gap: 1px 10px; padding: 6px 8px; border-radius: 10px; cursor: pointer; transition: background .15s; }
+  .h-item[hidden] { display: none; }
+  .h-item:hover { background: rgba(255,255,255,.09); }
+  .h-item b { font-weight: 600; font-size: 12.5px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .h-item b i { margin-left: 6px; padding: 1px 6px; border-radius: 99px; font-size: 10px; font-weight: 600; font-style: normal; background: var(--use); color: var(--use-ink); vertical-align: 1px; }
+  .h-item small { font-size: 11.5px; opacity: .55; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .h-item time { font-size: 11.5px; opacity: .55; text-align: right; white-space: nowrap; }
+  .h-item .n { grid-row: 2; grid-column: 2; font-size: 11px; opacity: .45; text-align: right; white-space: nowrap; }
+  .h-empty { font-size: 12.5px; opacity: .65; padding: 2px 0 4px; }
+  .h-list .h-empty { padding: 6px 8px; }
+  .h-empty[hidden] { display: none; }
+  .h-new { display: flex; align-items: center; gap: 7px; padding: 7px 8px; margin: 6px -25px 0 -6px; border-radius: 10px; font-size: 12.5px; font-weight: 600; border-top: 1px solid rgba(255,255,255,.08); cursor: pointer; transition: background .15s; }
+  .h-new:hover { background: rgba(255,255,255,.09); }
+  .h-new i { width: 18px; height: 18px; border-radius: 50%; display: grid; place-items: center; background: var(--use); color: var(--use-ink); font-style: normal; font-weight: 700; }
+  .r-tag { width: fit-content; max-width: 100%; box-sizing: border-box; font-size: 11.5px; padding: 2px 8px 2px 6px; border-radius: 99px; background: rgba(255,255,255,.09); margin-bottom: 7px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .r-tag::before { content: ""; display: inline-block; width: 7px; height: 7px; margin-right: 6px; border-radius: 50%; background: var(--use); vertical-align: 0; }
+  .light .h-search { background: rgba(0,0,0,.05); box-shadow: inset 0 0 0 1px rgba(0,0,0,.08); color: #6b6f7d; }
+  .light .h-search input { color: #1c1e26; } .light .h-search input::placeholder { color: #6b6f7d; }
+  .light .h-item:hover, .light .h-new:hover { background: rgba(0,0,0,.06); }
+  .light .h-new { border-top-color: rgba(0,0,0,.08); }
+  .light .r-tag { background: rgba(0,0,0,.06); }
+  .light .h-list::-webkit-scrollbar-thumb { background-color: rgba(0,0,0,.2); }
   #dismiss { position: absolute; top: 8px; right: 9px; width: 22px; height: 22px; background: rgba(255,255,255,.12); color: #e4e6ee; }
 </style>
 </head>

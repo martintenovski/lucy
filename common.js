@@ -31,14 +31,18 @@ $("colors").onclick = (e) => {
   const sw = e.target.closest(".swatch");
   if (!sw) return;
   if (sw.classList.contains("custom")) return $("picker").showPicker?.() ?? $("picker").click();
+  if (sw.classList.contains("dropper")) return widget.do("dropper-open"); // any color on any screen, see main.js
   set({ color: sw.dataset.color });
 };
 $("picker").onchange = () => set({ color: $("picker").value }); // once, when the picker closes: each change reloads Lucy
+widget.on((m) => { if (m.type === "picked" && m.color) set({ color: m.color }); });
+const DROPPER = '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">' +
+  '<path d="M14.5 5.5l4 4"/><path d="M17.3 3.7a2.4 2.4 0 0 1 3.4 3.4l-2.2 2.2-3.4-3.4z"/><path d="M15.1 8.9L6.6 17.4 4 20l2.6-2.6"/><path d="M13 7l-8 8v4h4l8-8"/></svg>';
 function showLook(m) {
   if (!palette.length && m.colors) {
     palette = m.colors;
     $("colors").innerHTML = palette.map(([hex, name]) => `<div class="swatch" data-color="${hex}" title="${name}" style="--c:${hex};--k:${ink(hex)}"></div>`).join("") +
-      `<div class="swatch custom" title="Pick any color"></div>`;
+      `<div class="swatch custom" title="Pick any color"></div><div class="swatch dropper" title="Pick a color from your screen">${DROPPER}</div>`;
   }
   const known = palette.find(([hex]) => hex === m.color);
   $("color-name").textContent = known ? known[1] : `Custom ${m.color.toUpperCase()}`;

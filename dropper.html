@@ -1,0 +1,72 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Pick a color</title>
+<style>
+  /* The screen eyedropper (main.js pickScreenColor): a still picture of this screen, full size, with a magnifier. */
+  html, body { margin: 0; height: 100%; overflow: hidden; background: #000; cursor: crosshair; user-select: none; font: 12px "Segoe UI Variable Text", "Segoe UI", system-ui, sans-serif; }
+  #shot { position: fixed; inset: 0; width: 100%; height: 100%; display: block; }
+  #loupe { position: fixed; left: 0; top: 0; pointer-events: none; display: none; flex-direction: column; align-items: center; gap: 8px; }
+  #zoom { width: 132px; height: 132px; border-radius: 50%; box-shadow: 0 0 0 3px #fff, 0 0 0 4px rgba(0,0,0,.35), 0 10px 30px rgba(0,0,0,.5); image-rendering: pixelated; background: #000; }
+  #tag { display: flex; align-items: center; gap: 7px; padding: 5px 10px 5px 6px; border-radius: 99px; background: rgba(18,19,24,.92); color: #f2f3f7; font-weight: 600; letter-spacing: .03em; box-shadow: 0 6px 20px rgba(0,0,0,.4); }
+  #chip { width: 16px; height: 16px; border-radius: 50%; box-shadow: inset 0 0 0 1px rgba(255,255,255,.3); }
+  #hint { position: fixed; left: 50%; top: 22px; transform: translateX(-50%); padding: 8px 16px; border-radius: 99px; background: rgba(18,19,24,.88); color: #e6e8ef; pointer-events: none; box-shadow: 0 6px 20px rgba(0,0,0,.4); }
+  #hint b { color: #fff; }
+</style>
+</head>
+<body>
+  <canvas id="shot"></canvas>
+  <div id="hint">Click to pick a color for Lucy · <b>Esc</b> to cancel</div>
+  <div id="loupe"><canvas id="zoom" width="132" height="132"></canvas><div id="tag"><i id="chip"></i><span id="hex"></span></div></div>
+<script>
+const $ = (id) => document.getElementById(id);
+const shot = $("shot"), zoom = $("zoom").getContext("2d");
+const CELLS = 11, CELL = 12; // 11 x 11 screen pixels, each 12 px big
+let pixels = null, W = 0, H = 0, hex = "";
+
+widget.on((m) => {
+  if (m.type !== "shot") return;
+  const img = new Image();
+  img.onload = () => {
+    W = shot.width = img.naturalWidth; H = shot.height = img.naturalHeight;
+    const g = shot.getContext("2d", { willReadFrequently: true });
+    g.drawImage(img, 0, 0);
+    pixels = g.getImageData(0, 0, W, H).data;
+    widget.do("dropper-ready");
+  };
+  img.src = m.url;
+});
+
+const at = (x, y) => { x = Math.min(W - 1, Math.max(0, x)); y = Math.min(H - 1, Math.max(0, y)); const i = (y * W + x) * 4; return [pixels[i], pixels[i + 1], pixels[i + 2]]; };
+const toHex = (rgb) => "#" + rgb.map((v) => v.toString(16).padStart(2, "0")).join("");
+// the mouse, in CSS px, to a pixel of the picture (the picture is the screen at its real resolution)
+const spot = (e) => [Math.floor(e.clientX / innerWidth * W), Math.floor(e.clientY / innerHeight * H)];
+
+addEventListener("mousemove", (e) => {
+  if (!pixels) return;
+  const [px, py] = spot(e), half = CELLS >> 1;
+  for (let j = 0; j < CELLS; j++) for (let i = 0; i < CELLS; i++) {
+    zoom.fillStyle = toHex(at(px - half + i, py - half + j));
+    zoom.fillRect(i * CELL, j * CELL, CELL, CELL);
+  }
+  zoom.strokeStyle = "rgba(255,255,255,.08)"; zoom.lineWidth = 1;
+  for (let k = 1; k < CELLS; k++) { zoom.beginPath(); zoom.moveTo(k * CELL + .5, 0); zoom.lineTo(k * CELL + .5, 132); zoom.moveTo(0, k * CELL + .5); zoom.lineTo(132, k * CELL + .5); zoom.stroke(); }
+  zoom.lineWidth = 2; zoom.strokeStyle = "#fff"; zoom.strokeRect(half * CELL, half * CELL, CELL, CELL);
+  zoom.lineWidth = 1; zoom.strokeStyle = "#000"; zoom.strokeRect(half * CELL - 1.5, half * CELL - 1.5, CELL + 3, CELL + 3);
+  hex = toHex(at(px, py));
+  $("chip").style.background = hex;
+  $("hex").textContent = hex.toUpperCase();
+  const loupe = $("loupe"), right = e.clientX + 190 > innerWidth, below = e.clientY + 200 > innerHeight;
+  loupe.style.display = "flex";
+  loupe.style.transform = `translate(${right ? e.clientX - 156 : e.clientX + 24}px, ${below ? e.clientY - 190 : e.clientY + 24}px)`;
+});
+addEventListener("mousedown", (e) => {
+  if (e.button === 0 && hex) widget.do("dropper-done", hex);
+  else widget.do("dropper-done", null); // right click: cancel
+});
+addEventListener("keydown", (e) => { if (e.key === "Escape") widget.do("dropper-done", null); });
+addEventListener("contextmenu", (e) => e.preventDefault());
+</script>
+</body>
+</html>

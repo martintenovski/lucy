@@ -62,17 +62,149 @@ function flashMood(mood, ms) {
   flashTimer = setTimeout(() => { flash = null; render(); }, ms);
 }
 
+// A card taller than the window's spare room (the chats list) asks main.js to grow the window while it is open.
+let roomPx = 0, roomTimer = 0;
+function needRoom(px) {
+  clearTimeout(roomTimer);
+  if (px > 0) widget.do("room", px);
+  else if (roomPx) roomTimer = setTimeout(() => widget.do("room", 0), 350); // after the card's fade
+}
+const fitAbove = () => ($("above").style.height = 150 + (document.body.classList.contains("up") ? roomPx : 0) + "px");
+function openCard(ms, again) { // again: while the mouse is on it, it stays
+  card.classList.add("open");
+  clearTimeout(cardTimer);
+  cardTimer = setTimeout(() => (card.matches(":hover") ? again() : hideCard()), ms);
+}
 function showCard(message) {
+  usageOpen = false;
+  needRoom(0);
+  reply.className = "";
   reply.textContent = message
     .replace(/\n+\s*Sources?:[\s\S]*$/i, "")        // web search answers end with a source list: too long for the card
     .replace(/\[([^\]]+)\]\([^)]+\)/g, "$1")         // [label](url) → label
     .replace(/\*\*|__|`|^#+\s*/gm, "").trim();       // the card is plain text: drop Markdown marks
+  openCard(Math.max(CARD_MS, message.length * 75), () => showCard(message)); // longer answers stay up long enough to read
+}
+function hideCard() { clearTimeout(cardTimer); card.classList.remove("open"); usageOpen = false; needRoom(0); }
+
+// ---- the usage card: "/usage" or "what's my usage". The numbers are the ones Claude sent with her last answer. ----
+let usageOpen = false;
+const lum = (hex) => { const n = parseInt(hex.slice(1), 16); return ((n >> 16) * 299 + ((n >> 8) & 255) * 587 + (n & 255) * 114) / 1000; };
+const clock = (t) => new Date(t).toLocaleTimeString(undefined, { hour: "numeric", minute: "2-digit" });
+function resets(t, week) {
+  const min = Math.max(1, Math.round((t - Date.now()) / 60000)), h = Math.floor(min / 60);
+  if (min < 60) return `resets in ${min} min`;
+  if (h < 24 && !week) return `resets in ${h} h${min % 60 ? ` ${min % 60} min` : ""}`;
+  if (h < 24) return `resets in ${h} h`;
+  return `resets ${new Date(t).toLocaleDateString(undefined, { weekday: "short" })} ${clock(t)}`;
+}
+function ago(t) {
+  const min = Math.round((Date.now() - t) / 60000);
+  return min < 1 ? "just now" : min < 60 ? `${min} min ago` : min < 1440 ? `${Math.round(min / 60)} h ago` : new Date(t).toLocaleDateString(undefined, { day: "numeric", month: "short" });
+}
+function usageCard(u, again = false) {
+  if (!u) return showCard("No usage numbers yet. Claude sends them with my answers, so ask me something first and try again.");
+  const el = (tag, cls, txt, parent = reply) => { const e = document.createElement(tag); if (cls) e.className = cls; if (txt != null) e.textContent = txt; parent.append(e); return e; };
+  const light = document.body.classList.contains("light"), L = lum(herColor);
+  reply.style.setProperty("--use", !light && L < 60 ? "#e9e9ef" : light && L > 200 ? "#33363f" : herColor); // Ink and Cream would vanish
+  needRoom(0);
+  reply.classList.add("usage");
+  reply.replaceChildren();
+  const head = el("div", "u-head"); el("b", null, "Your Claude plan", head); el("span", null, ago(u.at), head);
+  const fills = [];
+  for (const [name, s, week] of [["Session", u.session, false], ["This week", u.week, true]]) {
+    if (!s) continue;
+    const past = s.resetsAt <= Date.now(), pct = past ? 0 : Math.round(s.used * 100); // reset since: fresh again
+    const row = el("div", "u-row" + (pct >= 95 ? " full" : pct >= 75 ? " high" : ""));
+    const top = el("div", "u-top", null, row), label = el("span", null, name, top);
+    el("em", null, ` · ${past ? "fresh again" : resets(s.resetsAt, week)}`, label);
+    el("b", null, `${pct}%`, top);
+    fills.push([el("i", null, null, el("div", "u-bar", null, row)), `${Math.min(100, Math.max(pct ? 3 : 0, pct))}%`]);
+  }
+  const fill = () => fills.forEach(([i, w]) => (i.style.width = w));
+  if (again) fill(); else requestAnimationFrame(() => requestAnimationFrame(fill)); // the bars grow in
+  usageOpen = true;
+  openCard(12000, () => usageCard(u, true));
+}
+
+// ---- chats: "/chats" lists them (main.js keeps them), a click goes back into one ----
+const accent = () => { const light = document.body.classList.contains("light"), L = lum(herColor); return !light && L < 60 ? "#e9e9ef" : light && L > 200 ? "#33363f" : herColor; };
+function when(t) {
+  const d = new Date(t), days = Math.floor((new Date().setHours(0, 0, 0, 0) - new Date(t).setHours(0, 0, 0, 0)) / 86400000);
+  const min = Math.round((Date.now() - t) / 60000);
+  if (min < 60) return min < 1 ? "just now" : `${min} min ago`;
+  if (days === 0) return clock(t);
+  if (days === 1) return "Yesterday";
+  if (days < 7) return d.toLocaleDateString(undefined, { weekday: "short" });
+  return d.toLocaleDateString(undefined, { day: "numeric", month: "short" });
+}
+function chatsCard(m) {
+  const el = (tag, cls, txt, parent = reply) => { const e = document.createElement(tag); if (cls) e.className = cls; if (txt != null) e.textContent = txt; parent.append(e); return e; };
+  usageOpen = false;
+  reply.style.setProperty("--use", accent());
+  reply.style.setProperty("--use-ink", lum(accent()) > 150 ? "#1a1205" : "#fff");
+  reply.className = "hist";
+  reply.replaceChildren();
+  const head = el("div", "h-head"); el("b", null, "Your chats", head); el("span", null, m.chats.length ? `${m.chats.length} saved` : "", head);
+  if (!m.on) el("div", "h-empty", "Chats are off, so Lucy doesn't keep them. Turn them on in Settings → Chats.");
+  else if (!m.chats.length) el("div", "h-empty", "No chats yet. Talk to me and the chat shows up here.");
+  let search = null;
+  if (m.chats.length > 3) {
+    const box = el("label", "h-search");
+    box.insertAdjacentHTML("afterbegin", '<svg width="13" height="13" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"><circle cx="7" cy="7" r="4.5"/><path d="M10.5 10.5 14 14"/></svg>');
+    search = el("input", null, null, box);
+    Object.assign(search, { placeholder: "Search your chats", spellcheck: false, value: m.query || "" });
+  }
+  const list = el("div", "h-list"), items = [];
+  for (const c of m.chats) {
+    const item = el("div", "h-item" + (c.now ? " now" : ""), null, list);
+    const name = el("b", null, c.title, item);
+    if (c.now) el("i", null, "now", name);
+    el("time", null, when(c.at), item);
+    el("small", null, c.last ? `“${c.last}”` : "", item);
+    el("span", "n", `${c.count} msg${c.count === 1 ? "" : "s"}`, item);
+    item.onclick = () => { hideCard(); away(); widget.do("chat-open", c.id); };
+    items.push([item, (c.title + " " + (c.last || "")).toLowerCase()]);
+  }
+  const none = el("div", "h-empty", "No chat matches that.", list);
+  const filter = () => {
+    const q = (search?.value || "").toLowerCase().split(/\s+/).filter(Boolean);
+    let shown = 0;
+    for (const [item, text] of items) { item.hidden = !q.every((w) => text.includes(w)); shown += !item.hidden; }
+    none.hidden = shown || !items.length;
+  };
+  filter();
+  if (search) {
+    search.oninput = filter;
+    search.onkeydown = (e) => {
+      if (e.key === "Escape") { hideCard(); away(); }
+      if (e.key === "Enter") items.find(([item]) => !item.hidden)?.[0].click();
+    };
+  }
+  if (m.on) {
+    const add = el("div", "h-new");
+    el("i", null, "+", add); add.append("New chat");
+    add.onclick = () => { hideCard(); away(); widget.do("chat-new"); };
+  }
+  // room: below her the window has ~255 px for a card, above her ~165 px
+  const spare = document.body.classList.contains("up") ? 165 : 255;
+  needRoom(Math.max(0, card.offsetHeight - spare + 12));
+  // open while the mouse is on it or you type in its search
+  const tick = () => { cardTimer = setTimeout(() => (card.matches(":hover") || document.activeElement === search ? tick() : hideCard()), 20000); };
   card.classList.add("open");
   clearTimeout(cardTimer);
-  const readTime = Math.max(CARD_MS, message.length * 75); // longer answers stay up long enough to read
-  cardTimer = setTimeout(() => (card.matches(":hover") ? showCard(message) : hideCard()), readTime);
+  tick();
 }
-function hideCard() { clearTimeout(cardTimer); card.classList.remove("open"); }
+// Back in a chat: its name, and her last answer there as a reminder (no Claude needed for that)
+function chatTag(title, text) {
+  showCard(text);
+  reply.style.setProperty("--use", accent());
+  const tag = document.createElement("div");
+  tag.className = "r-tag";
+  tag.textContent = title;
+  reply.prepend(tag);
+  openCard(Math.max(CARD_MS, text.length * 75), () => chatTag(title, text));
+}
 
 // What the pill says while she works: "Working…" when a command goes in, then what she is doing.
 const DOING = { get_window_state: "Looking…", list_windows: "Looking…", get_desktop_state: "Looking…", zoom: "Looking…", screenshot: "Looking…",
@@ -112,13 +244,19 @@ widget.on((m) => {
     if (message === "…" || message === "...") { answered = false; hideCard(); }       // talk that wasn't meant for her
     else { answered = true; showCard(message); if (message.endsWith("?")) flashMood("needs", 6000); }
   }
+  if (m.type === "usage") { answered = true; usageCard(m.usage); if (!busy) play("act:smile", 1400); }
+  if (m.type === "chats") { answered = true; chatsCard(m); if (!busy) play("act:smile", 1400); }
+  if (m.type === "chat-open") { answered = true; chatTag(`Back in: ${m.title}`, m.reply ? m.reply : "Picking up where we left off. What's next?"); play("act:aha", 1400); }
+  if (m.type === "chat-new") { answered = true; chatTag("New chat", "Fresh start. What can I do for you?"); play("show", 1400); }
+  if (m.type === "usage-fresh") { if (usageOpen && card.classList.contains("open")) usageCard(m.usage, true); return; }
   if (m.type === "done") { busy = false; if (answered && flash !== "needs") play("done"); else play(""); }
   if (m.type === "error") { busy = false; play(""); flashMood("failed", 4000); showCard(m.text); }
   if (m.type === "stopped") { busy = false; hideCard(); play("rx:flinch@1"); }
   if (m.type === "type") { if (cmd.hidden || closing) typing(true); else away(); } // the typing shortcut; again closes it
   if (m.type === "autohide") { autoHide = m.on; if (m.on && m.hidden && !tucked) { tucked = true; document.body.classList.add("tucked"); } } // starts hidden
   if (m.type === "untuck") lingerUntil = Date.now() + LINGER; // called from the shortcut, push to talk or the tray
-  if (m.type === "side") { document.body.classList.toggle("up", m.up); if (m.up) $("above").append(card); else $("pill").after(card); } // low on the screen: the card opens above her
+  if (m.type === "side") { document.body.classList.toggle("up", m.up); if (m.up) $("above").append(card); else $("pill").after(card); fitAbove(); }
+  if (m.type === "room") { roomPx = m.px; fitAbove(); } // low on the screen: the card opens above her
   render();
 });
 

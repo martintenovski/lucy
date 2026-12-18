@@ -22,6 +22,7 @@
   main .lead { font-size: 14px; margin-bottom: 18px; }
   .stack { display: flex; flex-direction: column; gap: 18px; }
   .row .btns { display: flex; gap: 8px; }
+  .toggles { max-width: none; } /* as wide as the other cards here */
 
   /* Release notes, from GitHub */
   #notes-card { padding: 18px 20px; margin-top: 8px; }
@@ -38,6 +39,35 @@
   #notes li { margin: 3px 0; }
   #notes li::marker { color: var(--accent); }
   #notes b { color: var(--text); font-weight: 600; }
+  /* Plan usage: two meters, filled in after each task */
+  #usage { display: grid; grid-template-columns: 1fr 1fr; }
+  .meter { padding: 16px 20px 15px; }
+  .meter + .meter { border-left: 1px solid var(--line); }
+  .meter .top { display: flex; justify-content: space-between; align-items: baseline; margin-bottom: 10px; }
+  .meter .top b { font-size: 14px; font-weight: 600; }
+  .meter .pct { font-size: 20px; font-weight: 700; font-variant-numeric: tabular-nums; }
+  .meter .bar { height: 7px; border-radius: 99px; background: rgba(255,255,255,.06); overflow: hidden; }
+  .meter .bar i { display: block; height: 100%; width: 0; border-radius: inherit; background: var(--accent); box-shadow: 0 0 12px var(--soft); transition: width .6s cubic-bezier(.2,.8,.2,1), background .3s; }
+  .meter.high .bar i { background: #ffc46b; }
+  .meter.full .bar i { background: #ff6b7a; }
+  .meter.high .pct { color: #ffc46b; }
+  .meter.full .pct { color: #ff6b7a; }
+  .meter .reset { display: block; margin-top: 9px; font-size: 12.5px; color: var(--muted); }
+  #usage.empty .pct, #usage.empty .bar i { opacity: 0; }
+  /* Chat History: the chats main.js keeps (chats.json), newest first */
+  .chat-head { display: flex; justify-content: space-between; align-items: baseline; }
+  .chat-head em { font-style: normal; font-size: 12px; color: var(--muted); }
+  #chat-list .row { padding: 12px 12px 12px 16px; }
+  #chat-list .what b { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  #chat-list .what b i { margin-left: 8px; padding: 1px 7px; border-radius: 99px; font-size: 10.5px; font-weight: 600; font-style: normal; background: var(--accent); color: var(--ink); vertical-align: 1px; }
+  #chat-list .what span { display: block; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .icon-btn { width: 32px; padding: 0; display: grid; place-items: center; color: var(--muted); }
+  .icon-btn:hover:not(:disabled) { color: #ff8a96; }
+  .chat-empty { padding: 22px 18px; text-align: center; color: var(--muted); font-size: 13px; }
+  .chat-foot { display: flex; justify-content: flex-end; gap: 8px; margin-top: 12px; }
+  .btn.danger { color: #ff8a96; }
+  .btn.danger.sure { background: #ff5d6c; color: #fff; border-color: transparent; }
+  #chats.off .chat-body { opacity: .45; pointer-events: none; }
   a[data-url] { color: var(--accent); cursor: pointer; text-decoration: none; }
   a[data-url]:hover { text-decoration: underline; }
 </style>
@@ -58,6 +88,11 @@
       <div class="stack">
         <div><div class="label">Model <em>Sonnet is quick and capable.</em></div><div class="seg compact" data-key="model"></div></div>
         <div><div class="label">Effort <em>Higher is slower and uses more of your plan.</em></div><div class="seg compact" data-key="effort"></div></div>
+        <div><div class="label">Plan usage <em id="usage-when"></em></div>
+          <div class="card" id="usage">
+            <div class="meter" id="use-session"><div class="top"><b>Current session</b><span class="pct"></span></div><div class="bar"><i></i></div><span class="reset"></span></div>
+            <div class="meter" id="use-week"><div class="top"><b>This week</b><span class="pct"></span></div><div class="bar"><i></i></div><span class="reset"></span></div>
+          </div></div>
       </div>
     </section>
 
@@ -111,6 +146,21 @@
         <label class="card toggle" id="autostart-card"><div class="icon"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v8"/><path d="M6.4 6.6a8 8 0 1 0 11.2 0"/></svg></div>
           <div class="what"><b>Start with Windows</b><span>Lucy is there when you sign in, with the mic off.</span></div>
           <input type="checkbox" id="autostart"></label>
+      </div>
+    </section>
+
+    <section id="chats">
+      <h2>Chat History</h2>
+      <p class="lead">Lucy keeps your chats on this PC, so you can pick one up again later. Type /chats or say "Lucy, go back to the flights chat".</p>
+      <div class="stack">
+        <label class="card toggle"><div class="icon"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M5 5h14a1.5 1.5 0 0 1 1.5 1.5v9A1.5 1.5 0 0 1 19 17H10l-4.5 3.5V17H5a1.5 1.5 0 0 1-1.5-1.5v-9A1.5 1.5 0 0 1 5 5z"/></svg></div>
+          <div class="what"><b>Remember chats</b><span>Saved only on this PC, never uploaded. Off: every chat starts fresh.</span></div>
+          <input type="checkbox" id="keepchats"></label>
+        <div class="chat-body"><div class="label">Keep them for</div>
+          <div class="seg compact" data-key="keepDays"><button data-v="7"><b>7 days</b></button><button data-v="30"><b>30 days</b></button><button data-v="90"><b>90 days</b></button><button data-v="0"><b>Forever</b></button></div></div>
+        <div class="chat-body"><div class="label chat-head">Recent chats <em id="chat-count"></em></div>
+          <div class="rows" id="chat-list"></div>
+          <div class="chat-foot"><button class="btn small danger" id="chat-clear" hidden>Delete all chats</button></div></div>
       </div>
     </section>
 
