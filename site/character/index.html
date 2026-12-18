@@ -1,0 +1,13 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, user-scalable=no">
+<title>Lucy</title>
+<style>html,body{color:#ddd;background:#000;height:100%;margin:0;font:13px system-ui,sans-serif;overflow:hidden}html.embed,html.embed body{background:0 0}#app{flex-direction:column;height:100%;display:flex}.stage{flex:1;place-items:center;min-height:0;display:grid}.bot{line-height:0;transition:filter .6s,opacity .6s}.bot svg{overflow:visible}.bot svg svg{overflow:hidden}.botwrap{line-height:0;position:relative}.props{pointer-events:none;position:absolute;top:50%;left:50%;overflow:visible;transform:translate(-50%,-50%)}.bot-move{transform-origin:50% 62%;transition:filter .5s}.bot-move.tint{filter:sepia(.35)saturate(1.9)hue-rotate(-28deg)brightness(.95)}.row.anims button{padding:3px 8px;font-size:11px}.bot.breathe{animation:2.4s ease-in-out infinite breathe}@keyframes breathe{50%{transform:scale(1.03)}}.controls{background:#0b0b0b;border-top:1px solid #222;flex-direction:column;gap:6px;padding:10px 12px 14px;display:flex}.row{flex-wrap:wrap;gap:6px;display:flex}button{color:#ddd;font:inherit;cursor:pointer;background:#1d1d1d;border:1px solid #333;border-radius:999px;padding:5px 11px}button.ghost{background:0 0}button.on{color:#111;background:#f5a524;border-color:#f5a524}button.swatch{width:24px;height:24px;padding:0}button.swatch.on{outline-offset:2px;outline:2px solid #fff}</style>
+  <script>window.__lucyBase = new URL("./lucy.js", location.href).href;</script><script defer src="./lucy.js"></script>
+</head>
+<body>
+<div id="app"></div>
+</body>
+</html>

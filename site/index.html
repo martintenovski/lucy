@@ -1,0 +1,213 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Lucy · Your little desktop buddy for Windows</title>
+<meta name="description" content="Lucy floats on top of your windows. Type or talk to her and she answers questions or does things on your PC, with your own Claude plan.">
+<meta name="theme-color" content="#0b0c10">
+<meta property="og:title" content="Meet Lucy">
+<meta property="og:description" content="A little desktop buddy for Windows. Type or talk to her and she gets things done, with your own Claude plan.">
+<meta property="og:image" content="icon.png">
+<link rel="icon" href="icon.png">
+<link rel="stylesheet" href="site.css">
+</head>
+<body>
+
+<header class="nav">
+  <a class="brand" href="#top"><img src="icon.png" alt="" width="28" height="28"><span>Lucy</span></a>
+  <nav>
+    <a href="#demo">Demo</a>
+    <a href="#features">Features</a>
+    <a href="#how">How it works</a>
+    <a href="#faq">FAQ</a>
+  </nav>
+  <div class="nav-end">
+    <a class="icon-link" href="https://github.com/martintenovski/lucy" target="_blank" rel="noopener" aria-label="Lucy on GitHub">
+      <svg width="20" height="20" viewBox="0 0 16 16" fill="currentColor"><path d="M8 0C3.58 0 0 3.58 0 8c0 3.54 2.29 6.53 5.47 7.59.4.07.55-.17.55-.38 0-.19-.01-.82-.01-1.49-2.01.37-2.53-.49-2.69-.94-.09-.23-.48-.94-.82-1.13-.28-.15-.68-.52-.01-.53.63-.01 1.08.58 1.23.82.72 1.21 1.87.87 2.33.66.07-.52.28-.87.51-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82.64-.18 1.32-.27 2-.27.68 0 1.36.09 2 .27 1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48 0 1.07-.01 1.93-.01 2.2 0 .21.15.46.55.38A8.013 8.013 0 0 0 16 8c0-4.42-3.58-8-8-8z"/></svg>
+    </a>
+    <a class="btn primary small" data-download href="https://github.com/martintenovski/lucy/releases/latest">Download</a>
+  </div>
+</header>
+
+<main id="top">
+  <!-- ---- hero ---- -->
+  <section class="hero">
+    <a class="badge" href="https://github.com/martintenovski/lucy/releases/latest" data-release target="_blank" rel="noopener">
+      <span class="dot"></span><span data-version-text>Free for Windows 10 &amp; 11</span><span class="arrow">→</span>
+    </a>
+    <h1>Meet <span class="logo-word"><img src="icon.png" alt=""></span> Lucy</h1>
+    <p class="sub">A little buddy who floats on top of your windows. Type or talk to her, and she answers your questions or does things on your PC for you, with your own Claude plan.</p>
+    <div class="cta">
+      <a class="btn primary big" data-download href="https://github.com/martintenovski/lucy/releases/latest">
+        <svg width="17" height="17" viewBox="0 0 16 16" fill="currentColor"><path d="M0 2.2 6.5 1.3v6.2H0zM7.3 1.2 16 0v7.5H7.3zM0 8.3h6.5v6.3L0 13.7zM7.3 8.3H16V16l-8.7-1.2z"/></svg>
+        Download for Windows
+      </a>
+      <a class="btn big" href="https://github.com/martintenovski/lucy" target="_blank" rel="noopener">View on GitHub</a>
+    </div>
+    <p class="fine" data-meta>Works with Claude Pro or Max · Windows 10 and 11</p>
+  </section>
+
+  <!-- ---- the live demo: Lucy on a little desktop, and her settings next to it ---- -->
+  <section id="demo" class="demo-wrap">
+    <div class="window">
+      <div class="titlebar">
+        <img src="icon.png" alt="" width="16" height="16"><span>Lucy · live demo</span>
+        <span class="hint">She runs on her own. Click a question, or pet her.</span>
+        <div class="wc"><i></i><i></i><i></i></div>
+      </div>
+      <div class="win-body">
+        <div class="desk wall-night" id="desk">
+          <!-- desktop icons, the "tidy up" scene puts them in a folder -->
+          <div class="icons" id="icons">
+            <div class="file" style="--x:22px;--y:22px"><i class="doc"></i><span>notes.txt</span></div>
+            <div class="file" style="--x:22px;--y:104px"><i class="img"></i><span>cat.png</span></div>
+            <div class="file" style="--x:22px;--y:186px"><i class="doc b"></i><span>budget.xlsx</span></div>
+            <div class="file" style="--x:22px;--y:268px"><i class="img b"></i><span>trip.jpg</span></div>
+            <div class="file" style="--x:22px;--y:350px"><i class="zip"></i><span>stuff.zip</span></div>
+            <div class="file folder" style="--x:22px;--y:22px"><i class="dir"></i><span>Desktop stuff</span></div>
+          </div>
+
+          <!-- a little app window that her task opens -->
+          <div class="app" id="app" hidden>
+            <div class="app-bar"><span id="app-title">App</span><div class="wc"><i></i><i></i><i></i></div></div>
+            <div class="app-body" id="app-body"></div>
+          </div>
+
+          <div class="thought" id="thought"></div>
+
+          <!-- Lucy, built like her real window (index.html in the app) -->
+          <div id="widget" class="w-dark">
+            <div id="stage">
+              <iframe id="lucy" class="lucy" src="character/index.html?embed&size=0.66&mood=awake&color=f5a524" scrolling="no" tabindex="-1" title="Lucy"></iframe>
+              <div id="hit" title="Pet me"></div>
+            </div>
+            <div id="pill" class="glass">
+              <span id="text">Start talking with Lucy →</span>
+              <span id="cmd" hidden></span>
+              <button id="mic" aria-label="Microphone" tabindex="-1">
+                <svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round"><rect x="5.5" y="1.5" width="5" height="8.5" rx="2.5"/><path d="M3 7.5a5 5 0 0 0 10 0M8 12.5v2"/></svg>
+              </button>
+              <button id="stop" aria-label="Stop" tabindex="-1" disabled></button>
+            </div>
+            <div id="card" class="glass"><div id="reply"></div>
+              <button id="dismiss" aria-label="Close message" tabindex="-1"><svg width="9" height="9" viewBox="0 0 9 9" stroke="currentColor" stroke-width="1.4" stroke-linecap="round"><path d="M1 1l7 7M8 1L1 8"/></svg></button>
+            </div>
+          </div>
+
+          <div class="taskbar"><i class="start"></i><i></i><i></i><i></i><i class="me"><img src="icon.png" alt=""></i><span class="clock" id="clock">9:41</span></div>
+        </div>
+
+        <!-- her settings, in the same style as the app's Settings window -->
+        <aside class="tweak">
+          <span class="eyebrow">Make her yours</span>
+          <h3>Try her settings</h3>
+          <div class="field">
+            <div class="label">Model <em id="model-note"></em></div>
+            <div class="seg compact" data-key="model"></div>
+          </div>
+          <div class="field">
+            <div class="label">Effort <em id="effort-note"></em></div>
+            <div class="seg compact small" data-key="effort"></div>
+          </div>
+          <div class="field">
+            <div class="label">Her color <em id="color-name">Honey</em></div>
+            <div id="colors"></div>
+            <input type="color" id="picker" value="#f5a524" aria-label="Custom color">
+          </div>
+          <div class="two">
+            <div class="field"><div class="label">Input bar</div>
+              <div class="seg compact" data-key="bar"><button data-v="glass">Glass</button><button data-v="solid">Solid</button></div></div>
+            <div class="field"><div class="label">Messages</div>
+              <div class="seg compact" data-key="theme"><button data-v="dark">Dark</button><button data-v="light">Light</button></div></div>
+          </div>
+        </aside>
+      </div>
+      <div class="ask">
+        <span>Ask her</span>
+        <div id="prompts"></div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ---- features ---- -->
+  <section id="features" class="section">
+    <span class="eyebrow">What she does</span>
+    <h2>Your desktop buddy, in six lines</h2>
+    <p class="lead">Lucy floats on top of your windows. Call her when you need her, ignore her when you don't.</p>
+    <div class="grid">
+      <div class="card feature"><div class="icon"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="2.5" y="6" width="19" height="12" rx="3"/><path d="M6.5 10h1M10.5 10h1M14.5 10h1M8 14h8"/></svg></div>
+        <b>Type to her</b><p>Press your shortcut in any app and start typing. Enter sends it, Esc puts it away.</p></div>
+      <div class="card feature"><div class="icon"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5.5 11a6.5 6.5 0 0 0 13 0M12 17.5V21"/></svg></div>
+        <b>Talk to her</b><p>Click the mic on her bar and just talk, or hold a push-to-talk key and let go to send.</p></div>
+      <div class="card feature"><div class="icon"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M5 3l13 7-6 1.6L9.5 18z"/><path d="M12.5 12.5l5 5"/></svg></div>
+        <b>Does things on your PC</b><p>Opens apps, clicks and types for you. She asks first before sending, buying or deleting anything.</p></div>
+      <div class="card feature"><div class="icon"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 5.5A2.5 2.5 0 0 1 6.5 3h11A2.5 2.5 0 0 1 20 5.5v8a2.5 2.5 0 0 1-2.5 2.5H10l-4.5 4v-4A2.5 2.5 0 0 1 4 13.5z"/><path d="M9 8.5h6M9 11.5h4"/></svg></div>
+        <b>Answers anything</b><p>Questions, ideas, translations, quick math. For news, weather or prices she checks the web.</p></div>
+      <div class="card feature"><div class="icon"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 12s3.5-6 9-6 9 6 9 6-3.5 6-9 6-9-6-9-6z"/><path d="M4 20L20 4"/></svg></div>
+        <b>Stays out of your way</b><p>Drag her anywhere. Auto-hide tucks her away until you call her, and fullscreen games keep your keys.</p></div>
+      <div class="card feature"><div class="icon"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="5" y="10.5" width="14" height="10" rx="2.5"/><path d="M8.5 10.5V7.5a3.5 3.5 0 0 1 7 0v3"/></svg></div>
+        <b>Private by design</b><p>She runs on your own Claude plan, hears you right on your PC and never types passwords or card details.</p></div>
+    </div>
+  </section>
+
+  <!-- ---- how it works ---- -->
+  <section id="how" class="section">
+    <span class="eyebrow">How it works</span>
+    <h2>Ready in a few minutes</h2>
+    <p class="lead">A short welcome tour sets everything up for you, one click each.</p>
+    <div class="steps">
+      <div class="card step"><span class="num">1</span><b>Install Lucy</b><p>Download the installer and run it. She keeps herself up to date after that.</p></div>
+      <div class="card step"><span class="num">2</span><b>Let the tour set her up</b><p>It installs Claude Code, the Cua Driver that lets her click and type, and her speech engine.</p></div>
+      <div class="card step"><span class="num">3</span><b>Sign in to Claude</b><p>On Claude's own page, with your Pro or Max plan. Lucy never sees your login and needs no API key.</p></div>
+      <div class="card step"><span class="num">4</span><b>Call her</b><p>Pick a shortcut or a push-to-talk key, and she is there whenever you need her.</p></div>
+    </div>
+    <div class="keys-demo card">
+      <div><b>Your keys, your way</b><p>Any key combo works, even an extra mouse button. Fullscreen games keep their keys.</p></div>
+      <div class="combo"><kbd>Ctrl</kbd><i>+</i><kbd>Space</kbd><span class="or">or hold</span><kbd class="mouse"><svg width="14" height="18" viewBox="0 0 14 18" fill="none" stroke="currentColor" stroke-width="1.5"><rect x="1" y="1" width="12" height="16" rx="6"/><path d="M7 1v6"/></svg>Mouse 5</kbd></div>
+    </div>
+  </section>
+
+  <!-- ---- FAQ and requirements ---- -->
+  <section id="faq" class="section">
+    <span class="eyebrow">Good to know</span>
+    <h2>Questions</h2>
+    <div class="faq">
+      <details class="card" open><summary>Is Lucy free?</summary><p>Yes, Lucy herself is free. She thinks with Claude, so you need your own Claude Pro or Max plan. She uses it through Claude Code, never through a paid API key.</p></details>
+      <details class="card"><summary>Does my voice leave my PC?</summary><p>No. Her speech engine runs right on your computer, so what you say is turned into text on your PC.</p></details>
+      <details class="card"><summary>Can she do something I didn't want?</summary><p>She asks first before sending, buying or deleting anything, and she never types passwords or card details. The stop button on her bar ends any task at once.</p></details>
+      <details class="card"><summary>Will she get in the way of my games?</summary><p>No. Turn on auto-hide and she tucks away until you call her, and fullscreen games keep your keys.</p></details>
+      <details class="card"><summary>How does she update?</summary><p>She checks for new versions on her own and tells you when one is ready. You can also open Settings, then Check now.</p></details>
+      <details class="card"><summary>Mac or Linux?</summary><p>Windows 10 and 11 for now.</p></details>
+    </div>
+    <div class="req card">
+      <div><span class="label">Needs</span><b>Windows 10 or 11</b></div>
+      <div><span class="label">Plan</span><b>Claude Pro or Max</b></div>
+      <div><span class="label">Speech engine</span><b>About 0.8 GB</b><small>3.8 GB with an NVIDIA graphics card</small></div>
+      <div><span class="label">Installer</span><b data-size>Latest from GitHub</b><small data-date></small></div>
+    </div>
+  </section>
+
+  <!-- ---- last call ---- -->
+  <section class="final">
+    <div class="final-lucy"><iframe class="lucy" id="lucy2" src="character/index.html?embed&size=0.9&mood=awake&color=f5a524" scrolling="no" tabindex="-1" title="Lucy waving"></iframe></div>
+    <h2>She's waiting for you</h2>
+    <p class="lead">Download Lucy, take the short tour, and say hi.</p>
+    <a class="btn primary big" data-download href="https://github.com/martintenovski/lucy/releases/latest">
+      <svg width="17" height="17" viewBox="0 0 16 16" fill="currentColor"><path d="M0 2.2 6.5 1.3v6.2H0zM7.3 1.2 16 0v7.5H7.3zM0 8.3h6.5v6.3L0 13.7zM7.3 8.3H16V16l-8.7-1.2z"/></svg>
+      Download for Windows
+    </a>
+    <p class="fine" data-meta2>Always the newest version, straight from GitHub</p>
+  </section>
+</main>
+
+<footer class="foot">
+  <div class="brand"><img src="icon.png" alt="" width="22" height="22"><span>Lucy</span></div>
+  <p>© <span id="year">2026</span> Martin Tenovski · <a href="https://bearacle.com" target="_blank" rel="noopener">Bearacle LLC</a></p>
+  <p class="faint">Lucy's character is based on <a href="character/BLOUB-LICENSE" target="_blank">bloub</a> by Jérémy Perret, MIT license.</p>
+  <p class="faint"><a href="https://github.com/martintenovski/lucy" target="_blank" rel="noopener">GitHub</a> · <a href="https://github.com/martintenovski/lucy/releases" target="_blank" rel="noopener">All releases</a></p>
+</footer>
+
+<script src="site.js"></script>
+</body>
+</html>
