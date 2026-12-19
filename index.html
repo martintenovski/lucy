@@ -86,7 +86,7 @@
   #reply::-webkit-scrollbar-corner { background: transparent; }
   /* room for the card above Lucy (main.js TOP); used when she sits low on the screen */
   #above { width: 100%; height: 150px; flex: none; display: flex; flex-direction: column; justify-content: flex-end; align-items: center; }
-  .up #card { margin: 0 0 -22px; /* her fur starts ~34px into the stage */ z-index: 1; transform: translateY(10px) scale(.94); transform-origin: bottom; }
+  .up #card { flex: none; /* never squeezed by #above: its real height asks main.js for room */ margin: 0 0 -22px; /* her fur starts ~34px into the stage */ z-index: 1; transform: translateY(10px) scale(.94); transform-origin: bottom; }
   .up #card.open { transform: none; }
   /* the usage card (renderer.js usageCard): two bars in her color, yellow from 75%, red from 95% */
   #reply.usage { max-height: none; overflow: visible; }
@@ -137,7 +137,37 @@
   .light .h-new { border-top-color: rgba(0,0,0,.08); }
   .light .r-tag { background: rgba(0,0,0,.06); }
   .light .h-list::-webkit-scrollbar-thumb { background-color: rgba(0,0,0,.2); }
-  #dismiss { position: absolute; top: 8px; right: 9px; width: 22px; height: 22px; background: rgba(255,255,255,.12); color: #e4e6ee; }
+  /* the model card (renderer.js modelCard): "/model" picks the model and effort for this chat */
+  .m-list { margin: 0 -25px 0 -6px; display: grid; grid-template-columns: 1fr 1fr; gap: 3px; }
+  .m-opt { display: flex; align-items: center; gap: 6px; padding: 7px 9px; border-radius: 10px; font-size: 12.5px; font-weight: 600; cursor: pointer; transition: background .15s; background: rgba(255,255,255,.05); }
+  .m-opt:hover { background: rgba(255,255,255,.11); }
+  .m-opt small { font-size: 10.5px; font-weight: 500; opacity: .5; }
+  .m-opt.on { background: var(--use); color: var(--use-ink); }
+  .m-opt.on small { opacity: .7; }
+  .m-label { font-size: 11px; font-weight: 600; letter-spacing: .05em; text-transform: uppercase; opacity: .5; margin: 10px 0 6px; }
+  .m-chips { margin: 0 -25px 0 -6px; display: grid; grid-template-columns: repeat(3, 1fr); gap: 3px; }
+  .m-chips span { text-align: center; padding: 5px 0; border-radius: 8px; font-size: 11.5px; cursor: pointer; background: rgba(255,255,255,.05); transition: background .15s; white-space: nowrap; }
+  .m-chips span:hover { background: rgba(255,255,255,.11); }
+  .m-chips span.on { background: var(--use); color: var(--use-ink); font-weight: 600; }
+  .m-foot { margin-top: 9px; font-size: 11px; opacity: .5; }
+  .light .m-opt, .light .m-chips span { background: rgba(0,0,0,.05); }
+  .light .m-opt:hover, .light .m-chips span:hover { background: rgba(0,0,0,.09); }
+  .light .m-opt.on, .light .m-chips span.on { background: var(--use); }
+  #dismiss, #expand { position: absolute; top: 8px; right: 9px; width: 22px; height: 22px; background: rgba(255,255,255,.12); color: #e4e6ee; }
+  /* the big chat window opens from under the close button; the usage and chats cards have their own layout */
+  #expand { top: 34px; }
+  #card { min-height: 34px; }
+  #card:has(#reply.usage) #expand, #card:has(#reply.hist) #expand { display: none; }
+  #card:has(#reply.usage), #card:has(#reply.hist) { min-height: 0; }
+  .light #expand { background: rgba(0,0,0,.07); color: #444; }
+  /* pictures waiting in the input bar (renderer.js setPics) */
+  #pics { display: flex; gap: 4px; align-items: center; flex: none; margin-left: -9px; }
+  #pics[hidden] { display: none; }
+  #pics i { width: 26px; height: 26px; border-radius: 8px; background: center / cover no-repeat; box-shadow: inset 0 0 0 1px rgba(255,255,255,.25); cursor: pointer; position: relative; }
+  #pics i:hover::after { content: "×"; position: absolute; inset: 0; border-radius: inherit; display: grid; place-items: center; background: rgba(0,0,0,.55); color: #fff; font-size: 16px; line-height: 1; }
+  #pics b { font-size: 11.5px; font-weight: 600; opacity: .75; padding: 0 2px; }
+  #pill.has-pics #cmd { width: 160px; }
+  #pill.dropping { box-shadow: 0 0 0 2px var(--drop, #f5a524), 0 0 18px color-mix(in srgb, var(--drop, #f5a524) 45%, transparent); }
 </style>
 </head>
 <body>
@@ -147,6 +177,7 @@
     <div id="hit"></div>
   </div>
   <div id="pill" class="glass">
+    <span id="pics" hidden></span>
     <span id="text">Start talking with Lucy →</span>
     <input id="cmd" placeholder="Type a command" spellcheck="false" hidden>
     <button id="mic" title="Turn the mic on" aria-label="Microphone">
@@ -160,7 +191,12 @@
     <button id="dismiss" title="Close message" aria-label="Close message">
       <svg width="9" height="9" viewBox="0 0 9 9" stroke="currentColor" stroke-width="1.4" stroke-linecap="round"><path d="M1 1l7 7M8 1L1 8"/></svg>
     </button>
+    <button id="expand" title="Open in a bigger chat window" aria-label="Open chat window">
+      <svg width="10" height="10" viewBox="0 0 10 10" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"><path d="M6 1.2h2.8V4M8.6 1.4 5.6 4.4M4 8.8H1.2V6M1.4 8.6l3-3"/></svg>
+    </button>
   </div>
+  <script src="doing.js"></script>
+  <script src="images.js"></script>
   <script src="renderer.js"></script>
 </body>
 </html>

@@ -57,6 +57,9 @@ widget.on((m) => {
     }
     showCommon(m);
     $("keepchats").checked = m.keepChats;
+    $("gamekeys").checked = !!m.gameKeys;
+    const key = (m.hotkey || "the shortcut").replace(/Control/g, "Ctrl").replace(/Super/g, "Win").replace(/^Mouse4$/, "the mouse back button").replace(/^Mouse5$/, "the mouse forward button");
+    $("gamekeys-text").textContent = `On: ${key} opens Lucy even while a fullscreen or borderless game is in front. Off: the game gets it.`;
     $("chats").classList.toggle("off", !m.keepChats);
     showChats(m.chatList);
     $("copyright").textContent = `© ${new Date().getFullYear()} Martin Tenovski`;
@@ -144,7 +147,8 @@ function showUsage() {
 setInterval(() => usage && showUsage(), 30000); // keeps "in 20 min" and "Updated 5 min ago" true
 
 // ---- Chat History: Continue opens it in Lucy, the bin forgets it (the chat and Claude's copy of it) ----
-$("keepchats").onchange = () => { $("chats").classList.toggle("off", !$("keepchats").checked); set({ keepChats: $("keepchats").checked }); };
+$("gamekeys").onchange = () => set({ gameKeys: $("gamekeys").checked });
+$("keepchats").onchange =() => { $("chats").classList.toggle("off", !$("keepchats").checked); set({ keepChats: $("keepchats").checked }); };
 let chatTimer = 0;
 function chatWhen(t) {
   const days = Math.floor((new Date().setHours(0, 0, 0, 0) - new Date(t).setHours(0, 0, 0, 0)) / 86400000), min = Math.round((Date.now() - t) / 60000);

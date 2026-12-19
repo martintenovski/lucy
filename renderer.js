@@ -76,7 +76,7 @@ function openCard(ms, again) { // again: while the mouse is on it, it stays
   cardTimer = setTimeout(() => (card.matches(":hover") ? again() : hideCard()), ms);
 }
 function showCard(message) {
-  usageOpen = false;
+  usageOpen = modelOpen = false;
   needRoom(0);
   reply.className = "";
   reply.textContent = message
@@ -85,7 +85,7 @@ function showCard(message) {
     .replace(/\*\*|__|`|^#+\s*/gm, "").trim();       // the card is plain text: drop Markdown marks
   openCard(Math.max(CARD_MS, message.length * 75), () => showCard(message)); // longer answers stay up long enough to read
 }
-function hideCard() { clearTimeout(cardTimer); card.classList.remove("open"); usageOpen = false; needRoom(0); }
+function hideCard() { clearTimeout(cardTimer); card.classList.remove("open"); usageOpen = modelOpen = false; needRoom(0); }
 
 // ---- the usage card: "/usage" or "what's my usage". The numbers are the ones Claude sent with her last answer. ----
 let usageOpen = false;
@@ -109,6 +109,7 @@ function usageCard(u, again = false) {
   reply.style.setProperty("--use", !light && L < 60 ? "#e9e9ef" : light && L > 200 ? "#33363f" : herColor); // Ink and Cream would vanish
   needRoom(0);
   reply.classList.add("usage");
+  modelOpen = false;
   reply.replaceChildren();
   const head = el("div", "u-head"); el("b", null, "Your Claude plan", head); el("span", null, ago(u.at), head);
   if (u.email) el("div", "u-who", u.email); // whose plan: Lucy's own sign-in
@@ -141,7 +142,7 @@ function when(t) {
 }
 function chatsCard(m) {
   const el = (tag, cls, txt, parent = reply) => { const e = document.createElement(tag); if (cls) e.className = cls; if (txt != null) e.textContent = txt; parent.append(e); return e; };
-  usageOpen = false;
+  usageOpen = modelOpen = false;
   reply.style.setProperty("--use", accent());
   reply.style.setProperty("--use-ink", lum(accent()) > 150 ? "#1a1205" : "#fff");
   reply.className = "hist";
@@ -197,6 +198,36 @@ function chatsCard(m) {
   clearTimeout(cardTimer);
   tick();
 }
+// ---- "/model": a small card to pick the model and effort for this chat (main.js pickForChat) ----
+let modelOpen = false;
+function modelCard(m, again = false) {
+  const el = (tag, cls, txt, parent = reply) => { const e = document.createElement(tag); if (cls) e.className = cls; if (txt != null) e.textContent = txt; parent.append(e); return e; };
+  usageOpen = false;
+  reply.style.setProperty("--use", accent());
+  reply.style.setProperty("--use-ink", lum(accent()) > 150 ? "#1a1205" : "#fff");
+  reply.className = "hist";
+  reply.replaceChildren();
+  const head = el("div", "h-head"); el("b", null, "Model for this chat", head);
+  const list = el("div", "m-list");
+  for (const [id, label] of m.models) {
+    const o = el("div", "m-opt" + (id === m.pick.model ? " on" : ""), label, list);
+    if (id === m.fallback.model) el("small", null, "default", o);
+    o.onclick = () => widget.do("chat-pick", { model: id });
+  }
+  el("div", "m-label", "Effort");
+  const chips = el("div", "m-chips");
+  for (const [id, label] of m.efforts) el("span", id === m.pick.effort ? "on" : "", label, chips).onclick = () => widget.do("chat-pick", { effort: id });
+  el("div", "m-foot", "Just this chat. Your default is in Settings.");
+  modelOpen = true;
+  if (!again) {
+    const spare = document.body.classList.contains("up") ? 165 : 255;
+    needRoom(Math.max(0, card.offsetHeight - spare + 12));
+  }
+  const tick = () => { cardTimer = setTimeout(() => (card.matches(":hover") ? tick() : hideCard()), 12000); };
+  card.classList.add("open");
+  clearTimeout(cardTimer);
+  tick();
+}
 // Back in a chat: its name, and her last answer there as a reminder (no Claude needed for that)
 function chatTag(title, text) {
   showCard(text);
@@ -208,11 +239,7 @@ function chatTag(title, text) {
   openCard(Math.max(CARD_MS, text.length * 75), () => chatTag(title, text));
 }
 
-// What the pill says while she works: "Working…" when a command goes in, then what she is doing.
-const DOING = { get_window_state: "Looking…", list_windows: "Looking…", get_desktop_state: "Looking…", zoom: "Looking…", screenshot: "Looking…",
-  verify_state: "Checking…", click: "Clicking…", double_click: "Clicking…", right_click: "Clicking…", type_text: "Typing…", set_value: "Typing…",
-  press_key: "Pressing keys…", hotkey: "Pressing keys…", scroll: "Scrolling…", drag: "Dragging…", launch_app: "Opening the app…",
-  bring_to_front: "Switching windows…", set_agent_cursor_motion: "Getting ready…", move_cursor: "Moving…", run_steps: "Doing it…", WebSearch: "Searching the web…" };
+// What the pill says while she works: "Working…" when a command goes in, then what she is doing (doing.js).
 const WORKING = { type_text: "act:type", set_value: "act:type", press_key: "act:type", hotkey: "act:type",
   get_window_state: "act:scan", list_windows: "act:scan", get_desktop_state: "act:scan", zoom: "act:scan",
   click: "act:focus", double_click: "act:focus", run_steps: "act:focus", launch_app: "act:aha", WebSearch: "act:scan" };
@@ -222,6 +249,7 @@ widget.on((m) => {
     document.body.classList.toggle("light", m.theme === "light");
     document.body.classList.toggle("solid", m.bar === "solid");
     herColor = m.color;
+    document.body.style.setProperty("--drop", m.color);
     const src = `character/index.html?embed&size=0.66&mood=awake&color=${m.color.slice(1)}`;
     if (frame.getAttribute("src") !== src) { frame.src = src; anim = ""; }
     return;
@@ -240,19 +268,22 @@ widget.on((m) => {
     if (m.state === "off") play("act:smile", 1500);
   }
   if (m.type === "task") { busy = true; task = m.text; doing = "Working…"; flash = null; answered = false; hideCard(); play("voice" in m ? "heard" : "think"); }
-  if (m.type === "tool") { busy = true; doing = DOING[m.name] || (m.name.startsWith("browser_") ? "Using the browser…" : "Executing…"); play(WORKING[m.name] || "act:think"); }
+  if (m.type === "tool") { busy = true; doing = doingText(m.name); play(WORKING[m.name] || "act:think"); }
+  // quiet: you are in the chat window, which shows it there, so no card pops up here
   if (m.type === "reply") {
     const message = m.text.trim();
     if (message === "…" || message === "...") { answered = false; hideCard(); }       // talk that wasn't meant for her
-    else { answered = true; showCard(message); if (message.endsWith("?")) flashMood("needs", 6000); }
+    else { answered = true; if (!m.quiet) showCard(message); if (message.endsWith("?")) flashMood("needs", 6000); }
   }
-  if (m.type === "usage") { answered = true; usageCard(m.usage); if (!busy) play("act:smile", 1400); }
-  if (m.type === "chats") { answered = true; chatsCard(m); if (!busy) play("act:smile", 1400); }
-  if (m.type === "chat-open") { answered = true; chatTag(`Back in: ${m.title}`, m.reply ? m.reply : "Picking up where we left off. What's next?"); play("act:aha", 1400); }
-  if (m.type === "chat-new") { answered = true; chatTag("New chat", "Fresh start. What can I do for you?"); play("show", 1400); }
+  if (m.type === "usage") { answered = true; if (!m.quiet) usageCard(m.usage); if (!busy) play("act:smile", 1400); }
+  if (m.type === "chats") { answered = true; if (!m.quiet) chatsCard(m); if (!busy) play("act:smile", 1400); }
+  if (m.type === "chat-open") { answered = true; if (!m.quiet) chatTag(`Back in: ${m.title}`, m.reply ? m.reply : "Picking up where we left off. What's next?"); play("act:aha", 1400); }
+  if (m.type === "chat-new") { answered = true; if (!m.quiet) chatTag("New chat", "Fresh start. What can I do for you?"); play("show", 1400); }
+  if (m.type === "model") { answered = true; modelCard(m); if (!busy) play("act:smile", 1400); }
+  if (m.type === "pick") { if (modelOpen && card.classList.contains("open")) modelCard(m, true); return; } // a pick updates the open card
   if (m.type === "usage-fresh") { if (usageOpen && card.classList.contains("open")) usageCard(m.usage, true); return; }
   if (m.type === "done") { busy = false; if (answered && flash !== "needs") play("done"); else play(""); }
-  if (m.type === "error") { busy = false; play(""); flashMood("failed", 4000); showCard(m.text); }
+  if (m.type === "error") { busy = false; play(""); flashMood("failed", 4000); if (!m.quiet) showCard(m.text); }
   if (m.type === "stopped") { busy = false; hideCard(); play("rx:flinch@1"); }
   if (m.type === "type") { if (cmd.hidden || closing) typing(true); else away(); } // the typing shortcut; again closes it
   if (m.type === "autohide") { autoHide = m.on; if (m.on && m.hidden && !tucked) { tucked = true; document.body.classList.add("tucked"); } } // starts hidden
@@ -327,6 +358,7 @@ addEventListener("contextmenu", (e) => { e.preventDefault(); lingerUntil = Date.
 
 stopButton.onclick = () => widget.do("stop");
 $("dismiss").onclick = hideCard;
+$("expand").onclick = () => { hideCard(); widget.do("chat-window"); }; // the chat in a big window
 // Opening pours the field out (CSS "pour"); closing runs the same spring back down to the text's width, then swaps.
 let closing = null;
 function typing(on) {
@@ -336,6 +368,7 @@ function typing(on) {
     return;
   }
   if (cmd.hidden || closing) return;
+  setPics([]); // closing the bar drops the pictures with the text
   const px = (el, k) => parseFloat(getComputedStyle(el)[k]) || 0;
   const to = px(text, "width") + px(text, "paddingRight") - px(cmd, "paddingLeft") - px(cmd, "paddingRight");
   closing = cmd.animate([{ width: cmd.getBoundingClientRect().width - px(cmd, "paddingLeft") - px(cmd, "paddingRight") + "px" }, { width: to + "px", opacity: 0 }],
@@ -346,16 +379,63 @@ function typing(on) {
     text.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 160 });
   };
 }
-function away() { typing(false); widget.do("away"); } // done typing: the app you were in gets the keyboard back
+function away() { typing(false); setPics([]); widget.do("away"); } // done typing: the app you were in gets the keyboard back
 micButton.onmousedown = (e) => e.preventDefault(); // don't take focus from the input
 micButton.onclick = () => widget.do("mic");
 text.onclick = () => typing(true); // the pill's text is the input field
 cmd.onpointerdown = () => { if (closing) typing(true); }; // caught it while it was closing
-cmd.onblur = () => { if (!cmd.value.trim()) typing(false); }; // clicked away without typing
+cmd.onblur = () => { if (!cmd.value.trim() && !pics.length) typing(false); }; // clicked away without typing
 cmd.onkeydown = (e) => {
   if (e.key === "Escape") away();
-  if (e.key === "Enter" && cmd.value.trim()) { widget.do("send", cmd.value.trim()); cmd.value = ""; away(); }
+  if (e.key === "Backspace" && !cmd.value && pics.length) setPics(pics.slice(0, -1)); // like deleting a letter
+  if (e.key === "Enter" && (cmd.value.trim() || pics.length)) {
+    widget.do("send", cmd.value.trim(), pics.map(({ media_type, data }) => ({ media_type, data })));
+    cmd.value = ""; away();
+  }
 };
+
+// ---- pictures in the input bar: paste one (Ctrl+V, also a copied image) or drop it on Lucy or the bar ----
+// Small thumbnails sit at the start of the bar; Backspace or a click on one takes it out.
+let pics = [];
+function setPics(list) {
+  pics = list.slice(0, IMAGES.MAX_COUNT);
+  const box = $("pics");
+  box.replaceChildren(...pics.slice(0, 2).map((p, i) => {
+    const t = document.createElement("i");
+    t.style.backgroundImage = `url("${p.url}")`;
+    t.title = "Take this picture out";
+    t.onmousedown = (e) => e.preventDefault();
+    t.onclick = () => { setPics(pics.filter((_, j) => j !== i)); cmd.focus(); };
+    return t;
+  }));
+  if (pics.length > 2) box.append(Object.assign(document.createElement("b"), { textContent: `+${pics.length - 2}` }));
+  box.hidden = !pics.length;
+  $("pill").classList.toggle("has-pics", !!pics.length);
+  cmd.placeholder = pics.length ? "Ask about this picture" : "Type a command";
+}
+async function addPics(transfer) {
+  const got = await IMAGES.from(transfer);
+  if (!got.length) return false;
+  typing(true);
+  setPics([...pics, ...got]);
+  return true;
+}
+cmd.addEventListener("paste", (e) => {
+  if ([...(e.clipboardData?.items || [])].some((i) => i.kind === "file" && /^image\//.test(i.type))) { e.preventDefault(); addPics(e.clipboardData); }
+});
+// A drop anywhere else must not open the file in her window.
+addEventListener("dragover", (e) => {
+  e.preventDefault();
+  const on = IMAGES.has(e.dataTransfer) && !!e.target.closest?.("#hit, #pill, #card");
+  e.dataTransfer.dropEffect = on ? "copy" : "none";
+  $("pill").classList.toggle("dropping", on);
+});
+addEventListener("dragleave", (e) => { if (!e.relatedTarget) $("pill").classList.remove("dropping"); });
+addEventListener("drop", (e) => {
+  e.preventDefault();
+  $("pill").classList.remove("dropping");
+  if (e.target.closest?.("#hit, #pill, #card")) { lingerUntil = Date.now() + LINGER; widget.do("focus-bar"); addPics(e.dataTransfer); }
+});
 
 // ---- auto-hide ----
 // She is needed while you type, she works, her message shows, the mic hears you (or the push-to-talk key is held),

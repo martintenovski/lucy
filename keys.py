@@ -1,10 +1,11 @@
 """Global shortcuts Electron can't give the widget: mouse side buttons, keys you hold (push to talk), and
 recording a new shortcut before Windows acts on it (Alt+Space would open the window menu, Win+key the Start menu).
 
-argv: <widget pid> <json>   json = {"binds": {"type": "Alt+Space", "ptt": "Mouse5"}, "record": false}
+argv: <widget pid> <json>   json = {"binds": {"type": "Alt+Space", "ptt": "Mouse5"}, "record": false, "games": ["type"]}
 stdout: "down <name>" / "up <name>" for each bind; in record mode "rec <shortcut>" for every key or side button pressed.
 Bound keys and buttons are swallowed, so the app under the cursor doesn't also act on them (no browser "Back"),
-except while a fullscreen game (or video) is in front: then they go to it and Lucy stays out of the way.
+except while a fullscreen game (or video) is in front: then they go to it and Lucy stays out of the way,
+unless the bind is listed in "games" (the user wants that one to reach Lucy in games too).
 """
 import ctypes, ctypes.wintypes as w, json, os, sys, threading
 
@@ -99,7 +100,9 @@ def handlers(cfg, in_game=fullscreen, grant=lambda: None):
     """The two hook callbacks for a config, plus whether each hook is needed. grant runs before "down type", so the
     widget may take the focus (Windows only lets the app that got the key press do that)."""
     record = cfg.get("record", False)
+    games = set(cfg.get("games", []))  # binds the user wants in fullscreen games too ("Typing shortcut in games")
     binds = {name: parse(s) for name, s in cfg.get("binds", {}).items() if s}
+    step_aside = lambda name: name not in games and in_game()
     keys = {name: (mods, VK[key]) for name, (mods, key) in binds.items() if key in VK}
     buttons = {key: name for name, (mods, key) in binds.items() if key in BUTTONS.values()}
     down = set()  # binds being held, and keys swallowed on their way down (their release is swallowed too)
@@ -132,7 +135,7 @@ def handlers(cfg, in_game=fullscreen, grant=lambda: None):
                     match = set(want) <= set(mods) if name == "ptt" else sorted(mods) == want
                     if wparam in KEY_DOWN and (name in down or match):
                         if name not in down:  # key repeat while held: swallow quietly
-                            if in_game():
+                            if step_aside(name):
                                 break  # the game gets it, and its release
                             down.add(name)
                             if "Alt" in want or "Super" in want:
@@ -155,7 +158,7 @@ def handlers(cfg, in_game=fullscreen, grant=lambda: None):
                         say("rec " + button)
                     return 1
                 name = buttons.get(button)
-                if name and wparam == WM_XBUTTONDOWN and not in_game():
+                if name and wparam == WM_XBUTTONDOWN and not step_aside(name):
                     down.add(button)
                     press(name)
                     return 1
