@@ -374,6 +374,8 @@ function typing(on) {
   sizeBar();
   if (on) {
     if (closing) { closing.cancel(); closing = null; }
+    const pill = $("pill");
+    if (!pill.classList.contains("held")) { pill.style.width = pill.getBoundingClientRect().width + "px"; pill.classList.add("held"); } // same width while typing
     cmd.hidden = false; text.hidden = true; cmd.focus();
     return;
   }
@@ -386,6 +388,7 @@ function typing(on) {
   cmd.blur();
   closing.onfinish = () => {
     closing = null; cmd.hidden = true; text.hidden = false;
+    $("pill").classList.remove("held"); $("pill").style.width = "";
     text.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 160 });
   };
 }
