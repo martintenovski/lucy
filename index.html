@@ -69,6 +69,7 @@
   #pick { flex: none; max-width: 110px; padding: 3px 8px; margin-right: 1px; border-radius: 99px; font-size: 11px; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
     background: rgba(255,255,255,.08); color: rgba(242,243,247,.72); cursor: pointer; transition: background .15s, color .15s; }
   #pick:empty { display: none; }
+  #cmd:not([hidden]) ~ #pick { display: none; } /* typing: the input needs the room (the window is 360 px wide) */
   #pick:hover { background: rgba(255,255,255,.16); color: #fff; }
   .light #pick { background: rgba(0,0,0,.06); color: rgba(29,29,31,.7); }
   .light #pick:hover { background: rgba(0,0,0,.11); color: #1d1d1f; }
