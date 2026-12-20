@@ -1,7 +1,7 @@
 {
   "name": "lucy-widget",
   "productName": "Lucy",
-  "version": "0.8.4",
+  "version": "0.8.5",
   "description": "A voice-controlled desktop buddy that uses your own Claude subscription and Cua Driver",
   "author": {
     "name": "Bearacle LLC",
@@ -37,6 +37,7 @@
       "chat.js",
       "doing.js",
       "images.js",
+      "instant.js",
       "lucy.css",
       "common.js",
       "setup-speech.ps1",

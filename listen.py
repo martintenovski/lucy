@@ -11,6 +11,7 @@ RATE, BLOCK = 16000, 480      # 30 ms blocks
 LANGUAGE = "en"               # None = auto-detect (less reliable on short phrases)
 MIN_LEVEL = 0.008             # raise if background noise triggers it, lower if it misses quiet speech
 END_BLOCKS = 18               # ~0.55 s of quiet ends a phrase (Claude handles a sentence split in two)
+EARLY_BLOCKS = 8              # ~0.25 s of quiet: start transcribing already (see Early)
 MAX_BLOCKS = 500              # ~15 s: cut a phrase that never pauses
 
 
@@ -39,6 +40,28 @@ class Phrases:
         done, self.blocks, self.voiced = self.blocks, [], 0
         self.pre.clear()
         return done
+
+
+class Early:
+    """Transcribe in the pause, not after it (the idea is from freefall's audio/early.py, MIT).
+    Once you have been quiet for EARLY_BLOCKS, what you said so far is transcribed at once. If the phrase then ends
+    with nothing but quiet after that point, that text is the answer: no second transcription after the pause.
+    If you talk again, it is thrown away and the whole phrase is transcribed as before."""
+
+    def __init__(self, transcribe):
+        self.transcribe, self.text, self.size = transcribe, None, 0
+
+    def step(self, phrases, phrase):
+        """Call after every phrases.feed(); phrase is what feed returned. Returns the text for a finished phrase."""
+        if phrase is None:
+            if phrases.blocks and phrases.quiet == EARLY_BLOCKS:
+                self.size, self.text = len(phrases.blocks), self.transcribe(list(phrases.blocks))
+            elif phrases.quiet == 0:
+                self.text = None                        # talking again
+            return None
+        text, early = self.text, self.size
+        self.text = None
+        return text if text is not None and len(phrase) >= early else self.transcribe(phrase)
 
 
 def load():
@@ -99,12 +122,17 @@ def main():
     model = load()
     audio, phrases, held, pending = queue.Queue(), Phrases(), [], commands()
 
-    def say(blocks):
+    def transcribe(blocks):
         segments, _ = model.transcribe(np.concatenate(blocks), language=LANGUAGE, beam_size=1,
                                        vad_filter=True, condition_on_previous_text=False)
-        text = " ".join(s.text.strip() for s in segments if s.no_speech_prob < 0.6).strip()
+        return " ".join(s.text.strip() for s in segments if s.no_speech_prob < 0.6).strip()
+
+    def say(blocks, text=None):
+        text = transcribe(blocks) if text is None else text
         if text:
             print(text, flush=True)
+
+    early = Early(transcribe)
 
     stream = sd.InputStream(samplerate=RATE, blocksize=BLOCK, channels=1, dtype="float32",
                             callback=lambda data, *_: audio.put(data[:, 0].copy()))
@@ -119,7 +147,7 @@ def main():
                 if command == "hold":
                     held = []
                 elif mode != "listen":
-                    phrases = Phrases()
+                    phrases, early.text = Phrases(), None
                 mode = command
             elif command == "release" and mode == "hold":
                 stream.stop()  # the mic is closed until the next press
@@ -146,8 +174,9 @@ def main():
                 held = []
             continue
         phrase = phrases.feed(block, level)
+        text = early.step(phrases, phrase)
         if phrase is not None:
-            say(phrase)
+            say(phrase, text)
 
 
 def selftest():
@@ -158,6 +187,17 @@ def selftest():
     assert out[0][0] <= 50 and out[0][-1] >= 89, "speech was clipped"
     p = Phrases()
     assert all(p.feed(i, 0.001) is None for i in range(1000)), "silence made a phrase"
+    # early: one transcription when the pause just continues, a full one when the speaker talks again
+    calls = []
+    fake = lambda blocks: calls.append(len(blocks)) or f"text{len(calls)}"
+    p, e = Phrases(), Early(fake)
+    out = [t for i, lv in enumerate([0.001] * 50 + [0.1] * 40 + [0.001] * 40) if (t := e.step(p, p.feed(i, lv))) is not None]
+    assert out == ["text1"] and len(calls) == 1, (out, calls)
+    calls.clear()
+    p, e = Phrases(), Early(fake)
+    levels = [0.001] * 50 + [0.1] * 40 + [0.001] * 10 + [0.1] * 20 + [0.001] * 40   # a pause, then more words
+    out = [t for i, lv in enumerate(levels) if (t := e.step(p, p.feed(i, lv))) is not None]
+    assert out == ["text2"] and len(calls) == 2 and calls[1] > calls[0], (out, calls)  # the first early run was dropped; the second covers it all
     print("selftest ok")
 
 

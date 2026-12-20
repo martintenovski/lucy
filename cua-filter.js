@@ -9,7 +9,6 @@ const KEEP = new Set([
   "list_windows", "launch_app", "bring_to_front", "get_window_state", "zoom", // find and read windows
   "run_steps",                                                                  // every click, key, type, scroll and drag
   "invoke_menu",                                                                // app menus such as File > Save as
-  "set_agent_cursor_motion",                                                    // the quick 0.3 s glide
 ]);
 
 const cua = spawn(process.argv[2], ["mcp"], { stdio: ["pipe", "pipe", "inherit"], windowsHide: true });

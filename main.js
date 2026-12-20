@@ -71,8 +71,7 @@ const prompt = () => "You are Lucy, the user's assistant on this Windows PC. You
   "don't touch the PC for that. Use WebSearch only for things that change, such as news, weather, prices, scores or opening hours. " +
   "Answers are read in a small bubble: plain text, no Markdown or lists, two or three short sentences unless the user asks for more detail. " +
   "For PC tasks, act immediately and do not narrate. Reply with one short sentence of plain text, no Markdown. " +
-  `Pass session '${cursorSession()}' on every cua call that accepts it. In your first reply, call set_agent_cursor_motion with timing 'fixed' and glide_duration_ms 300 ` +
-  "in parallel with your first look, never as a step of its own. " +
+  `Pass session '${cursorSession()}' on every cua call that accepts it. ` +
   "Be fast: every tool call you make costs the user about a second. Make independent calls in parallel. " +
   "Act with run_steps: put every action you already know into one batch, target elements by role and name when you can (no read needed first), " +
   "and add observe:{} so its result shows what changed; that result is your check, so don't read the window again after it. " +
@@ -110,6 +109,8 @@ const inChat = () => chatOpen() && chatWin.isVisible() && chatWin.isFocused();
 const toChat = (type, data = {}) => { if (chatOpen()) chatWin.webContents.send("ui", { type, ...data }); };
 const MIRROR = new Set(["task", "tool", "done", "stopped", "error", "look"]), QUIET = new Set(["reply", "usage", "chats", "chat-open", "chat-new", "error"]);
 const ui = (type, data = {}) => {
+  if (type === "tool" && !/^(WebSearch|WebFetch)$/.test(data.name)) arrow(true);
+  if (type === "done" || type === "stopped" || type === "error") arrow(false);
   if (type === "mic") tray?.setToolTip(data.state === "off" ? "Lucy - mic off" : "Lucy - listening");
   if (MIRROR.has(type)) toChat(type, data);
   if (QUIET.has(type) && inChat()) data = { ...data, quiet: true };
@@ -460,14 +461,108 @@ function chatCommand(text) {
   return true;
 }
 
+// ---- instant commands (instant.js): "scroll down", "next tab", "press ctrl t", "type hello", "open notepad"...
+// Done here through Cua Driver in well under a second, without Claude. Anything else, or anything that fails, goes to
+// Claude as before. They act on the app in front (found with Lucy's own Python), never on Lucy, and only when she is
+// idle, so they never cut into a task.
+const instant = require("./instant");
+const FRONT = [
+  "import ctypes as c, ctypes.wintypes as w",
+  "u, k = c.windll.user32, c.windll.kernel32",
+  "u.GetForegroundWindow.restype = w.HWND; k.OpenProcess.restype = c.c_void_p",
+  "k.QueryFullProcessImageNameW.argtypes = [c.c_void_p, w.DWORD, c.c_wchar_p, c.POINTER(w.DWORD)]",
+  "h = u.GetForegroundWindow(); p = w.DWORD(); u.GetWindowThreadProcessId(h, c.byref(p))",
+  "q = k.OpenProcess(0x1000, 0, p.value); b = c.create_unicode_buffer(520); n = w.DWORD(520)",
+  "k.QueryFullProcessImageNameW(q, 0, b, c.byref(n)); k.CloseHandle(q)",
+  "print(p.value, h or 0, b.value)",
+].join("\n");
+const TEST_TARGET = process.argv.find((a) => a.startsWith("--instant-target="))?.split("=")[1]; // tests: "<pid> <hwnd> <exe>"
+let lastScroll = null;
+
+// One Cua Driver call: { ok, out } with its JSON answer (a refusal answers with status "refused")
+const cua = (tool, args) => new Promise((done) => {
+  const child = spawn(CUA, ["call", tool], { windowsHide: true });
+  let text = "";
+  child.stdout.on("data", (d) => (text += d));
+  child.on("error", () => done({ ok: false, out: {} }));
+  child.on("close", (code) => { let out = {}; try { out = JSON.parse(text); } catch {} done({ ok: code === 0 && out.status !== "refused", out, text }); });
+  child.stdin.end(JSON.stringify({ ...args, session: cursorSession() }));
+});
+
+// ---- the arrow: Lucy's Cua cursor in her color (cursorSession). Lucy sets it up herself, not Claude: a quick 0.3 s
+// glide with a soft glow and a ripple on clicks, and no session name under it. It stays for the whole task, also while
+// Claude thinks between steps (Cua would hide it after 15 s), and goes away a few seconds after she is done.
+let arrowStyled = "", arrowShown = false, arrowOff = 0;
+async function arrow(on) {
+  clearTimeout(arrowOff);
+  if (!fs.existsSync(CUA)) return;
+  if (!on) { arrowOff = setTimeout(() => { arrowShown = false; cua("set_agent_cursor_enabled", { enabled: false }); }, 3000); return; }
+  if (arrowStyled !== cursorSession()) {
+    arrowStyled = cursorSession();
+    await Promise.all([
+      cua("set_agent_cursor_motion", { style: "signature_arc", timing: "fixed", glide_duration_ms: 300, idle_hide_ms: 0, effects: { glow: "on", ripple: "on" } }),
+      cua("set_agent_cursor_badge", { show_session_label: false }),
+    ]);
+  }
+  if (!arrowShown) { arrowShown = true; await cua("set_agent_cursor_enabled", { enabled: true }); }
+}
+// Glides the arrow to the middle of a window (screen coordinates, as list_windows gives them); the real mouse stays put.
+async function arrowTo(bounds) {
+  if (!bounds?.width) return;
+  await arrow(true);
+  await cua("move_cursor", { x: Math.round(bounds.x + bounds.width / 2), y: Math.round(bounds.y + bounds.height / 2) });
+}
+
+async function instantStep({ tool, args }, front) {
+  if (tool === "launch_app") { // opens it, then brings it forward: you asked to see it
+    const r = await cua(tool, args);
+    const pid = r.out.pid ?? r.out.windows?.[0]?.pid;
+    if (!r.ok || !pid) throw new Error(`couldn't open ${args.name}`);
+    await cua("bring_to_front", { pid });
+    await arrowTo(r.out.windows?.[0]?.bounds);
+    return;
+  }
+  // Keys and text go to the app in front like your own keyboard's (posted in the background they reach the window,
+  // not the box with the cursor in it). Scrolling reaches that window in the background, without moving the pointer.
+  const target = tool === "scroll" ? { ...args, pid: front.pid, window_id: front.hwnd } : { ...args, scope: "desktop" };
+  let r = await cua(tool, target);
+  if (!r.ok && tool === "scroll" && /background_unavailable/.test(r.text)) r = await cua(tool, { ...target, delivery_mode: "foreground" });
+  if (!r.ok) throw new Error(r.out.refusal?.message || `${tool} didn't work`);
+}
+
+async function runInstant(text, hit) {
+  busy = true;
+  ui("task", { text });
+  ui("tool", { name: hit.steps[0].tool });
+  try {
+    if (win.isFocused()) { win.blur(); await new Promise((r) => setTimeout(r, 80)); } // typed in her bar: back to that app
+    const [, pid, hwnd, exe] = (TEST_TARGET || (await quietly(PYTHON, ["-I", "-c", FRONT]))).trim().match(/^(\d+) (\d+) (.*)$/) || [];
+    if (hit.kind !== "open" && (!Number(pid) || Number(pid) === process.pid || !Number(hwnd))) throw new Error("no app in front");
+    if (hit.browser && !instant.isBrowser(exe)) throw new Error("not a browser");
+    if (hit.kind !== "open") await arrowTo(((await cua("list_windows", { pid: Number(pid) })).out.windows || []).find((w) => w.window_id === Number(hwnd))?.bounds);
+    for (const step of hit.steps) await instantStep(step, { pid: Number(pid), hwnd: Number(hwnd) });
+    if (hit.kind === "scroll") lastScroll = { step: hit.steps[0], at: Date.now() };
+    busy = false;
+    ui("done");
+  } catch {
+    arrow(false);
+    busy = false;
+    send(text, [], true); // Claude takes it from here
+  }
+}
+
 // images: pictures pasted or dropped in (cleanImages), sent to Claude with the text
-function send(text, images = []) {
+function send(text, images = [], viaClaude = false) {
   text = String(text || "").trim();
   images = cleanImages(images);
   if (!text && !images.length) return;
   stillHere();
   if (!images.length && USAGE_ASK.test(text) && text.length < 90) return showUsage();
   if (!images.length && chatCommand(text)) return;
+  if (!viaClaude && !images.length && !busy && !inChat() && fs.existsSync(PYTHON)) { // simple ones: no Claude needed
+    const hit = instant.match(text, lastScroll);
+    if (hit) return void runInstant(text, hit);
+  }
   if (keepChats() && chat && Date.now() - chat.at > NEW_CHAT_AFTER && !busy) { chat = null; pending = null; restartClaude(); sendPick(); sendStats(); } // the timer missed it (sleep)
   if (!claude && !startClaude()) return;
   clearTimeout(quietTimer);
