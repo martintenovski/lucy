@@ -387,13 +387,14 @@ function fitCmd() {
 }
 function fitHeight() {
   cmd.style.height = "0";
-  const h = cmd.scrollHeight, most = MAX_LINES * LINE + PAD;
+  const h = cmd.value ? cmd.scrollHeight : LINE + PAD, most = MAX_LINES * LINE + PAD; // empty is one line (the placeholder could wrap mid-animation)
   cmd.style.height = Math.min(h, most) + "px";
   cmd.style.overflowY = h > most ? "auto" : "hidden";
   $("pill").classList.toggle("multi", h > LINE + PAD + 1);
 }
 cmd.addEventListener("input", fitCmd);
 cmd.addEventListener("transitionend", (e) => { if (e.propertyName === "width") fitHeight(); }); // wrap at the final width
+cmd.addEventListener("animationend", fitCmd); // opening ("pour") squeezes it while it runs: fit again after
 function typing(on) {
   fitCmd();
   if (on) {
