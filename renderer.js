@@ -4,7 +4,7 @@ const frame = $("lucy"), hit = $("hit"), text = $("text"), cmd = $("cmd"), card 
 const lucy = () => frame.contentWindow?.lucy;
 
 const QUIET_AFTER = 900, CARD_MS = 7000;
-let mic = "off", ptt = false, busy = false, task = "", doing = "", flash = null, flashTimer = 0, cardTimer = 0;
+let coding = false, mic = "off", ptt = false, busy = false, task = "", doing = "", flash = null, flashTimer = 0, cardTimer = 0;
 let lastLoud = 0, holdUntil = 0, answered = false, anim = "";
 
 // hold: how long the listening looks must leave this animation alone
@@ -45,7 +45,7 @@ function render() {
   if (Date.now() < holdUntil) { /* let a short reaction finish */ }
   else if (mic === "on" && !busy && !flash) listenAnim(talking);
   else if (anim.startsWith("listen:")) play("");
-  text.textContent = busy ? doing : mic === "loading" ? STARTING[Math.min(STARTING.length - 1, Math.floor((Date.now() - loadingSince) / 900))] : mic === "on" ? "Listening…" : mic === "ready" ? "Hold to talk" : "Start talking with Lucy →"; // ready: push to talk, waiting for the key
+  text.textContent = busy ? doing : mic === "loading" ? STARTING[Math.min(STARTING.length - 1, Math.floor((Date.now() - loadingSince) / 900))] : mic === "on" ? "Listening…" : mic === "ready" ? "Hold to talk" : coding ? "Coding · say “done”" : "Start talking with Lucy →"; // ready: push to talk, waiting for the key
   stopButton.disabled = !busy;
   $("pill").classList.toggle("short", mic !== "off" && !busy);
   // Push to talk loaded: the button doesn't light up (holding the key is what listens) and offers listening all the time.
@@ -291,6 +291,7 @@ widget.on((m) => {
   if (m.type === "error") { busy = false; play(""); flashMood("failed", 4000); if (!m.quiet) showCard(m.text); }
   if (m.type === "stopped") { busy = false; hideCard(); play("rx:flinch@1"); }
   if (m.type === "type") { if (cmd.hidden || closing) typing(true); else away(); } // the typing shortcut; again closes it
+  if (m.type === "coding") { coding = m.on; render(); return; } // working on her own code (main.js startCoding)
   if (m.type === "autohide") { autoHide = m.on; if (m.on && m.hidden && !tucked) { tucked = true; document.body.classList.add("tucked"); } } // starts hidden
   if (m.type === "untuck") lingerUntil = Date.now() + LINGER; // called from the shortcut, push to talk or the tray
   if (m.type === "side") { document.body.classList.toggle("up", m.up); if (m.up) $("above").append(card); else $("pill").after(card); fitAbove(); }
