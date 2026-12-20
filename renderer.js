@@ -367,7 +367,11 @@ $("dismiss").onclick = hideCard;
 $("expand").onclick = () => { hideCard(); widget.do("chat-window"); }; // the chat in a big window
 // Opening pours the field out (CSS "pour"); closing runs the same spring back down to the text's width, then swaps.
 let closing = null;
+// The model label stays beside the input for the first 4 letters; from the 5th the input takes its room (index.html "long").
+const sizeBar = () => $("pill").classList.toggle("long", cmd.value.length >= 5);
+cmd.addEventListener("input", sizeBar);
 function typing(on) {
+  sizeBar();
   if (on) {
     if (closing) { closing.cancel(); closing = null; }
     cmd.hidden = false; text.hidden = true; cmd.focus();
