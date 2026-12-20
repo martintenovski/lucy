@@ -367,16 +367,38 @@ $("dismiss").onclick = hideCard;
 $("expand").onclick = () => { hideCard(); widget.do("chat-window"); }; // the chat in a big window
 // Opening pours the field out (CSS "pour"); closing runs the same spring back down to the text's width, then swaps.
 let closing = null;
-// The model label stays beside the input for the first 4 letters; from the 5th the input takes its room (index.html "long").
-const sizeBar = () => $("pill").classList.toggle("long", cmd.value.length >= 5);
-cmd.addEventListener("input", sizeBar);
+// The input fits what you type: it opens short (just the placeholder), grows wider with the text up to the room the
+// window gives the bar, then wraps and grows taller, up to 5 lines; past that it scrolls. From the 5th letter the model
+// label hides (index.html "long") and the input takes its room at once, so the bar doesn't jump.
+const LINE = 18, PAD = 9, MAX_LINES = 5, measure = document.createElement("canvas").getContext("2d");
+let pickRoom = 0;
+function fitCmd() {
+  const pill = $("pill"), pick = $("pick");
+  if (getComputedStyle(pick).display !== "none") pickRoom = pick.offsetWidth + 5; // the label and its gap
+  const long = cmd.value.length >= 5;
+  pill.classList.toggle("long", long);
+  if (cmd.hidden) return;
+  measure.font = getComputedStyle(cmd).font;
+  const textW = Math.max(...(cmd.value || cmd.placeholder).split("\n").map((l) => measure.measureText(l).width));
+  const least = measure.measureText(cmd.placeholder).width + 4 + (long || pics.length ? pickRoom : 0);
+  const room = innerWidth - 16 - (pill.offsetWidth - cmd.offsetWidth); // 8 px from each window edge
+  cmd.style.width = Math.round(Math.min(room, Math.max(textW + 4, least))) + "px";
+  fitHeight();
+}
+function fitHeight() {
+  cmd.style.height = "0";
+  const h = cmd.scrollHeight, most = MAX_LINES * LINE + PAD;
+  cmd.style.height = Math.min(h, most) + "px";
+  cmd.style.overflowY = h > most ? "auto" : "hidden";
+  $("pill").classList.toggle("multi", h > LINE + PAD + 1);
+}
+cmd.addEventListener("input", fitCmd);
+cmd.addEventListener("transitionend", (e) => { if (e.propertyName === "width") fitHeight(); }); // wrap at the final width
 function typing(on) {
-  sizeBar();
+  fitCmd();
   if (on) {
     if (closing) { closing.cancel(); closing = null; }
-    const pill = $("pill");
-    if (!pill.classList.contains("held")) { pill.style.width = pill.getBoundingClientRect().width + "px"; pill.classList.add("held"); } // same width while typing
-    cmd.hidden = false; text.hidden = true; cmd.focus();
+    cmd.hidden = false; text.hidden = true; fitCmd(); cmd.focus();
     return;
   }
   if (cmd.hidden || closing) return;
@@ -388,7 +410,7 @@ function typing(on) {
   cmd.blur();
   closing.onfinish = () => {
     closing = null; cmd.hidden = true; text.hidden = false;
-    $("pill").classList.remove("held"); $("pill").style.width = "";
+    cmd.style.height = ""; $("pill").classList.remove("multi");
     text.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 160 });
   };
 }
@@ -403,7 +425,8 @@ cmd.onblur = () => { if (!cmd.value.trim() && !pics.length) typing(false); }; //
 cmd.onkeydown = (e) => {
   if (e.key === "Escape") away();
   if (e.key === "Backspace" && !cmd.value && pics.length) setPics(pics.slice(0, -1)); // like deleting a letter
-  if (e.key === "Enter" && (cmd.value.trim() || pics.length)) {
+  if (e.key === "Enter" && !e.shiftKey) e.preventDefault(); // Enter sends, Shift+Enter is a new line
+  if (e.key === "Enter" && !e.shiftKey && (cmd.value.trim() || pics.length)) {
     widget.do("send", cmd.value.trim(), pics.map(({ media_type, data }) => ({ media_type, data })));
     cmd.value = ""; away();
   }
@@ -427,6 +450,7 @@ function setPics(list) {
   box.hidden = !pics.length;
   $("pill").classList.toggle("has-pics", !!pics.length);
   cmd.placeholder = pics.length ? "Ask about this picture" : "Type a command";
+  fitCmd();
 }
 async function addPics(transfer) {
   const got = await IMAGES.from(transfer);
