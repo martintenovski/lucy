@@ -47,7 +47,7 @@ function render() {
   else if (anim.startsWith("listen:")) play("");
   text.textContent = busy ? doing : mic === "loading" ? STARTING[Math.min(STARTING.length - 1, Math.floor((Date.now() - loadingSince) / 900))] : mic === "on" ? "Listening…" : mic === "ready" ? "Hold to talk" : coding ? "Coding · say “done”" : "Start talking with Lucy →"; // ready: push to talk, waiting for the key
   stopButton.disabled = !busy;
-  $("pill").classList.toggle("short", mic !== "off" && !busy);
+  $("pill").classList.toggle("short", busy || mic !== "off"); // what she is doing fits in the short width too (doing.js)
   // Push to talk loaded: the button doesn't light up (holding the key is what listens) and offers listening all the time.
   micButton.classList.toggle("on", !ptt && (mic === "on" || mic === "loading")); // inverted colors while the mic is on
   micButton.classList.toggle("loading", !ptt && mic === "loading");
@@ -478,13 +478,13 @@ addEventListener("drop", (e) => {
 });
 
 // ---- auto-hide ----
-// She is needed while you type, she works, her message shows, the mic hears you (or the push-to-talk key is held),
+// She is needed while you type, she works, her message shows, the mic listens all the time (or the push-to-talk key is held),
 // and while the mouse is on her. A little after none of that is true she pops out, and pops back in when it is
 // (but not for the mouse: passing over the spot where she hides doesn't bring her back).
 let autoHide = false, tucked = false, tuckTimer = 0, lingerUntil = 0, tucking = [];
 const TUCK_AFTER = 1500, LINGER = 3000;
 const needed = () => !cmd.hidden || busy || card.classList.contains("open") || mic === "loading" ||
-  (mic === "on" && (ptt || Date.now() - lastLoud < QUIET_AFTER)) || !!drag || (hovering && !tucked) || Date.now() < lingerUntil ||
+  mic === "on" || !!drag || (hovering && !tucked) || Date.now() < lingerUntil ||
   !!document.querySelector("#pill:hover, #card:hover");
 function checkTuck() {
   if (!autoHide || needed()) { clearTimeout(tuckTimer); tuckTimer = 0; if (tucked) untuck(); return; }
