@@ -65,6 +65,13 @@
   #mic.ptt .always { display: block; }
   #mic.loading { animation: starting .8s ease-in-out infinite alternate; }
   @keyframes starting { to { opacity: .55; } }
+  /* the model and effort in use; a click opens the /model card */
+  #pick { flex: none; max-width: 110px; padding: 3px 8px; margin-right: 1px; border-radius: 99px; font-size: 11px; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+    background: rgba(255,255,255,.08); color: rgba(242,243,247,.72); cursor: pointer; transition: background .15s, color .15s; }
+  #pick:empty { display: none; }
+  #pick:hover { background: rgba(255,255,255,.16); color: #fff; }
+  .light #pick { background: rgba(0,0,0,.06); color: rgba(29,29,31,.7); }
+  .light #pick:hover { background: rgba(0,0,0,.11); color: #1d1d1f; }
   #stop { background: #f4f5f9; }
   #stop::after { content: ""; width: 9px; height: 9px; border-radius: 2px; background: #14151c; }
 
@@ -180,6 +187,7 @@
     <span id="pics" hidden></span>
     <span id="text">Start talking with Lucy →</span>
     <input id="cmd" placeholder="Type a command" spellcheck="false" hidden>
+    <span id="pick" title="Model and effort for this chat"></span>
     <button id="mic" title="Turn the mic on" aria-label="Microphone">
       <svg class="plain" width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round"><rect x="5.5" y="1.5" width="5" height="8.5" rx="2.5"/><path d="M3 7.5a5 5 0 0 0 10 0M8 12.5v2"/></svg>
       <svg class="always" width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round"><rect x="6" y="2" width="4" height="7" rx="2"/><path d="M4.5 7.5a3.5 3.5 0 0 0 7 0M8 11v3M2.6 4.5a4.2 4.2 0 0 0 0 6M13.4 4.5a4.2 4.2 0 0 1 0 6"/></svg>

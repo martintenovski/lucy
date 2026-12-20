@@ -1010,7 +1010,7 @@ else app.whenReady().then(() => {
 
   registerHotkey();
   win.webContents.on("did-finish-load", sendLook);
-  win.webContents.on("did-finish-load", () => { ui("side", { up }); ui("autohide", { on: settings.autoHide, hidden: !win.isVisible() }); });
+  win.webContents.on("did-finish-load", () => { ui("side", { up }); ui("autohide", { on: settings.autoHide, hidden: !win.isVisible() }); ui("pick", pickData()); });
 
   // Closing does nothing: she stays on top until "Quit Lucy" (or "Hide Lucy").
   win.on("close", (e) => { if (!quitting) e.preventDefault(); });
@@ -1046,6 +1046,7 @@ else app.whenReady().then(() => {
     sendPick(); sendStats(); sendPlan();
   });
   ipcMain.on("chat-pick", (_, change) => pickForChat(change));
+  ipcMain.on("model-card", () => ui("model", pickData())); // the bar's model label
   ipcMain.on("focus-bar", () => { show(); win.focus(); win.webContents.focus(); }); // a picture dropped on her: type right away
   ipcMain.on("stop", stop);
   ipcMain.on("away", () => win.blur()); // done typing: back to the app that was in front

@@ -280,7 +280,12 @@ widget.on((m) => {
   if (m.type === "chat-open") { answered = true; if (!m.quiet) chatTag(`Back in: ${m.title}`, m.reply ? m.reply : "Picking up where we left off. What's next?"); play("act:aha", 1400); }
   if (m.type === "chat-new") { answered = true; if (!m.quiet) chatTag("New chat", "Fresh start. What can I do for you?"); play("show", 1400); }
   if (m.type === "model") { answered = true; modelCard(m); if (!busy) play("act:smile", 1400); }
-  if (m.type === "pick") { if (modelOpen && card.classList.contains("open")) modelCard(m, true); return; } // a pick updates the open card
+  if (m.type === "pick") { // the bar's label, and the open card, follow every pick
+    const name = (list, id) => list.find(([k]) => k === id)?.[1] || "";
+    $("pick").textContent = [name(m.models, m.pick.model), m.pick.effort ? name(m.efforts, m.pick.effort) : ""].filter(Boolean).join(" · ");
+    if (modelOpen && card.classList.contains("open")) modelCard(m, true);
+    return;
+  }
   if (m.type === "usage-fresh") { if (usageOpen && card.classList.contains("open")) usageCard(m.usage, true); return; }
   if (m.type === "done") { busy = false; if (answered && flash !== "needs") play("done"); else play(""); }
   if (m.type === "error") { busy = false; play(""); flashMood("failed", 4000); if (!m.quiet) showCard(m.text); }
@@ -380,6 +385,8 @@ function typing(on) {
   };
 }
 function away() { typing(false); setPics([]); widget.do("away"); } // done typing: the app you were in gets the keyboard back
+$("pick").onmousedown = (e) => e.preventDefault(); // keep a half-typed message
+$("pick").onclick = () => widget.do("model-card");
 micButton.onmousedown = (e) => e.preventDefault(); // don't take focus from the input
 micButton.onclick = () => widget.do("mic");
 text.onclick = () => typing(true); // the pill's text is the input field
