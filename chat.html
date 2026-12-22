@@ -7,7 +7,8 @@
 <style>
   /* The chat in a big window (chat.js): your chats on the left, the talk in the middle, a roomy input at the bottom.
      The same chat as Lucy's bubble: whatever is said in one shows in the other. */
-  body { grid-template-columns: 272px 1fr; }
+  body { grid-template-columns: 272px 1fr; grid-template-rows: minmax(0, 1fr); } /* the window's height, not the content's: the list and the talk scroll */
+  aside, #list, #talk { min-height: 0; }
   body.narrow { grid-template-columns: 1fr; }
 
   /* ---- your chats ---- */
